@@ -65,7 +65,7 @@ no server of anyone else's in between, apart from Apple's push service.
 
 | Part | Runs on | Does |
 |---|---|---|
-| **app** (`app/`, Swift) | an iPhone on iOS 26 or later | rings through CallKit when a VoIP push comes; carries the call's audio to the hub (WebRTC, Opus), or with On-device voice hears and speaks the call itself; Recents, Sessions and the hold switch; what sessions show you, with its notification extension, and a model's live view; its settings are in the Settings app |
+| **app** (`app/`, Swift) | an iPhone on iOS 26 or later | rings through CallKit when a VoIP push comes; carries the call's audio to the hub (WebRTC, Opus), or with On-device voice hears and speaks the call itself; Recents, Sessions and the hold switch; what sessions show you, with its notification extension, and a model's live view; its settings, on a sheet from the gear |
 | **hub** (`hub/`, Go) | one always-on machine | the phone's endpoints; pushes through Apple (APNs); work hours, the hold and the calls that wait; the sessions you can call; each call's audio (WebRTC through Pion, Opus through libopus) and its timing; what sessions show you, kept a week, and a model's live view, relayed; the portal |
 | **speech node** (`speech/`, Go with sherpa-onnx) | a Linux machine with an NVIDIA GPU | hearing: Silero VAD v5, Smart Turn v3.2, Parakeet TDT 0.6B v2; speaking: Qwen3-TTS 1.7B in Phonon's Hadley voice, through audio.cpp, or Kokoro v1.0 `af_heart` |
 | **agent** (`agent/`, Go) | each Mac that runs sessions | the mods' socket; each call's state; the call's model as `claude -p`, on your Claude subscription; the call transcripts; sends what sessions show you to the hub, and streams a model's live view from its renderer |
@@ -429,7 +429,7 @@ Each call uses the first of these:
    2.9 GB of the GPU's, and with Qwen3 audio.cpp's server beside it, 2.6 GB more of memory and
    4.9 GB of the GPU's in all) starts when a call is coming and exits after 60 s without one
    (`speech/README.md`).
-2. **The phone itself**, if On-device Voice is on in the Settings app. The hub refuses the
+2. **The phone itself**, if On-device Voice is on in the app's settings. The hub refuses the
    call's offer for want of a node (503, `"no speech node"`), and the app opens its own link
    to the hub for the call instead (`/phone-speech`, `docs/protocol.md`). The app hears you
    with Apple's on-device recognition (SpeechTranscriber) and a level detector of its own,
@@ -461,12 +461,12 @@ Screen or the Action button), or on the portal, which sets every phone's at once
 pill breathes in indigo with the number of calls waiting, the app's icon shows that number,
 and a Lock Screen widget says when calls are taken again.
 
-**Work hours** are set in the Settings app (From and To in 15-minute steps; From later than
+**Work hours** are set in the app's settings (From and To, to the minute; From later than
 To runs past midnight, and the same time means any time). They set the hold switch at their
 edges: on hold when they end, taking calls when they start. Between edges, what you set
 stands, as a scheduled Focus you turn off by hand stays off until its next start. The app
-sends its hours and time zone with each registration and connection check, so a change
-reaches the hub within half an hour at most. Days of the week aren't covered.
+sends its hours and time zone with each registration and connection check, and as soon as you
+change them. Days of the week aren't covered.
 
 **A held call.** The hub answers that the call is held, and until when, if work hours will
 end the hold. The agent keeps the call, without starting the model, and asks again then, or
@@ -601,9 +601,8 @@ as it keeps the hold. It reaches each agent at once, or as it links, because a c
 before the phone rings. A Mac that doesn't offer it uses its own default, and the choice stays, in
 case it comes back. A call uses the model chosen when it starts.
 
-It's on a sheet of the app's own, not with the other settings, because a Settings bundle's lists
-are fixed when the app is built, and a change there reaches the hub only when the app next runs.
-The Settings app shows it read-only, with a link to the sheet, and the portal shows it too.
+It's in the app's settings, one level down (Model for Conversation), with the list as the hub
+last gave it, and the portal shows it too.
 
 ## A better model on the line
 
@@ -1236,9 +1235,17 @@ with a certificate, or a private certificate authority installed on each device 
   too, and ring once you take calls.
 
 **The app**
-- **Like the Phone app:** Recents and Sessions, with settings in the Settings app, which
-  costs time pickers (lists in 15-minute steps instead), words at the ends of sliders (in the
-  footers instead), and new settings reaching the hub at once (within half an hour instead).
+- **Like the Phone app:** Recents and Sessions as tabs, with the hold switch beside them.
+- **Settings in the app,** on a sheet from the gear on both tabs, as Apple's guidelines ask of
+  an app's own settings ("Add only the most rarely changed options to the system-provided
+  Settings app", HIG, Settings) and as other apps keep theirs (Signal, WhatsApp, Telegram,
+  Slack, Tailscale and Home Assistant all do). Until 2026-12-09 they were in the Settings app,
+  like the Phone app's, which cost time pickers (lists in 15-minute steps instead), words at the
+  ends of sliders, a check that the hub's address answers, and new settings reaching the hub at
+  once (within half an hour instead); and the model, whose list comes from your Macs, couldn't be
+  there at all, so settings were in two places. What iOS owns (the microphone, notifications,
+  Siri) stays in iOS's Settings: the app's settings show them, with a button to change them
+  there.
 - **Google's WebRTC library** in manual-audio mode, so CallKit owns the audio session; a
   WebRTC client that takes the audio session over clashes with CallKit.
 - **One hold for the whole hub,** not a pause on a speech node: with a node paused, the
@@ -1523,11 +1530,14 @@ how things look):
   and lists (`TestSwitchingRingbackFromThePhone`), the hub passing them on and listing
   sessions with ringback off (`TestStartingSessions`), the portal's Sessions and Start pages
   (`TestPortalSessions`, and snapshots in WebKit at a phone's width, light and dark); not yet
-  from the agent's service or the phone, and the app's screens not yet seen
-  (`tools/app-screens` can't run on this Mac's simulator now);
+  from the agent's service or the phone, and the app's screens for them not yet seen
+  (`tools/app-screens` doesn't photograph them);
 - calling a session by Siri (Calling a session by Siri): matching the names (`tools/siri-names`,
   19 of 19), and the app with its Siri extension signed and installed on the phone; not yet
-  tried on the phone.
+  tried on the phone;
+- the settings in the app (The app, under Choices): `tools/app-screens` in light and dark,
+  on the iPhone Duo simulator (the only one Xcode 27.1's iOS 27.1 runs); not yet on the phone,
+  where the values kept from the Settings app should carry over.
 
 ## Next
 

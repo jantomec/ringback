@@ -1,13 +1,9 @@
 import Foundation
 
-/// The app's settings are in the Settings app (Settings → Apps → Ringback), from
-/// Settings.bundle: the hub's address, work hours, interruption sensitivity, the
-/// background filter and On-device voice. They're kept under the keys the app used when it had
-/// a settings screen of its own, so values carry over, and the app reads them when it needs
-/// them. The Settings app shows a bundle's defaults but doesn't store them, so the app
-/// registers the same ones at launch. The model for conversation is the one that can't be there,
-/// as a bundle's lists are fixed: it's on the app's own sheet (SettingsSheet), and the Settings
-/// app shows it read-only, with a link to that sheet.
+/// The app's settings are in the app (SettingsSheet, from the gear): the hub's address, work
+/// hours, the model for conversation, interruption sensitivity, the background filter and
+/// On-device voice. Until 2026-12-09 all but the model were in the Settings app; they're kept
+/// under the same keys, so values carry over. Their defaults are registered at launch.
 enum AppSettings {
     private static let migratedKey = "settingsMigrated"
 
@@ -20,7 +16,6 @@ enum AppSettings {
             AudioLink.backgroundFilterOnKey: true,
             AudioLink.backgroundFilterKey: AudioLink.defaultBackgroundFilter,
             OnDeviceVoice.key: false,
-            ModelChoices.labelKey: "Default",
         ])
         migrate()
     }

@@ -9,8 +9,8 @@ parts talk to each other.
 ## The parts
 
 - `app/`: the iPhone app (SwiftUI, generated with XcodeGen), with its Control Center control
-  and Lock Screen widget (`app/Controls`); its settings are in the Settings app
-  (`app/Settings.bundle`).
+  and Lock Screen widget (`app/Controls`); its settings are on a sheet in the app, from the
+  gear.
 - `hub/` (Go): one always-on machine, a Mac or a Linux server. Push (APNs), work hours, the
   hold and the calls that wait, the sessions you can call, each call's audio (WebRTC, Opus)
   and timing, the portal.

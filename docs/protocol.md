@@ -202,7 +202,7 @@ When an agent's link closes, the hub ends its calls, and the agent ends them on 
 ## The phone as the speech node (`/phone-speech`)
 
 When no speech node is linked and the phone's own voice is on (**On-device voice** in the
-Settings app, which the app sends the hub as `"on_device": true` on `/register`), a call
+app's settings, which the app sends the hub as `"on_device": true` on `/register`), a call
 still rings, and the phone hears and speaks itself: no audio crosses the network, only text.
 The app learns it from the offer: the hub answers `/offer` 503 `{"error": "no speech node"}`,
 and the app, with its own voice on, opens this link instead, for that call.

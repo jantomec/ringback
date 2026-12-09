@@ -27,8 +27,6 @@ struct ModelChoices: Codable, Equatable {
     let macs: [Mac]
 
     private static let key = "modelChoices"
-    /// What the Settings app shows, read-only.
-    static let labelKey = "defaultModelLabel"
 
     /// The last list the hub gave, to show at once.
     static var saved: ModelChoices? {
@@ -40,9 +38,6 @@ struct ModelChoices: Codable, Equatable {
         let defaults = UserDefaults.standard
         if let data = try? JSONEncoder().encode(self), data != defaults.data(forKey: Self.key) {
             defaults.set(data, forKey: Self.key)
-        }
-        if label != defaults.string(forKey: Self.labelKey) {
-            defaults.set(label, forKey: Self.labelKey)
         }
     }
 
@@ -60,7 +55,7 @@ struct ModelChoices: Codable, Equatable {
         return names.first.map { "\($0), as in your sessions" } ?? "The model Claude Code uses on your Mac"
     }
 
-    /// What calls use, for the Settings app: "Default (Opus 5.5)", or "Sonnet 5.5".
+    /// What calls use, for Settings' row: "Default (Opus 5.5)", or "Sonnet 5.5".
     var label: String {
         if choice != "default", let chosen { return chosen.name }
         let names = Set(macs.map(\.default)).filter { !$0.isEmpty }
@@ -68,58 +63,37 @@ struct ModelChoices: Codable, Equatable {
     }
 }
 
-/// The app's own settings: what can't be in the Settings app, whose lists are fixed when the app
-/// is built, and which reach the hub only when the app next runs (AppSettings). Everything else
-/// stays there.
-struct SettingsSheet: View {
+/// The model for conversation, one level down from Settings: the list comes from the hub, as
+/// Claude Code offers models on your Macs, and the choice applies at once.
+struct ModelPicker: View {
     let state: AppState
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
     @State private var choices = ModelChoices.saved
     @State private var reached = false
     @State private var unreachable = false
     @State private var problem: String?
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    rows
-                } header: {
-                    Text("Default Model for Conversation")
-                } footer: {
-                    Text(footer)
-                }
-                Section {
-                    Button {
-                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                    } label: {
-                        Label("Work Hours and More", systemImage: "arrow.up.forward.app")
-                    }
-                } footer: {
-                    Text("Opens Ringback in the Settings app.")
-                }
+        List {
+            Section {
+                rows
+            } footer: {
+                Text(footer)
             }
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button(role: .close) { dismiss() }
-                }
+        }
+        .navigationTitle("Model for Conversation")
+        .navigationBarTitleDisplayMode(.inline)
+        .refreshable { await load(refresh: true) }
+        // While it shows: a new model appears in place.
+        .task {
+            if Seed.isOn { return }
+            await load(refresh: true)
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(3))
+                if !Task.isCancelled { await load(refresh: false) }
             }
-            .refreshable { await load(refresh: true) }
-            // While it shows: a new model appears in place.
-            .task {
-                if Seed.isOn { return }
-                await load(refresh: true)
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(3))
-                    if !Task.isCancelled { await load(refresh: false) }
-                }
-            }
-            .alert(problem ?? "", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
-                Button("OK") { problem = nil }
-            }
+        }
+        .alert(problem ?? "", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button("OK") { problem = nil }
         }
     }
 

@@ -10,7 +10,12 @@ struct RingbackApp: App {
         WindowGroup {
             RootView(state: delegate.state, push: delegate.push, calls: delegate.calls)
                 .onContinueUserActivity(SiriCalls.activityType) { delegate.callFromSiri($0) }
-                .task { SiriCalls.askOnce() }
+                .task {
+                    #if DEBUG
+                    if Seed.isOn { return }  // screenshots: no system prompts over the app
+                    #endif
+                    SiriCalls.askOnce()
+                }
         }
     }
 }

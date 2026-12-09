@@ -94,6 +94,12 @@ enum Seed {
         state.hold = HoldState(on: true, until: tomorrow)
         // Paired, as a phone in use is: the samples have no hub to pair with.
         state.needsPairing = false
+        // Settings as a phone in use has them (in the simulator's own defaults, not a phone's).
+        let defaults = UserDefaults.standard
+        defaults.set(mode == "setup" ? "" : "10.0.0.1", forKey: Switchboard.urlKey)
+        defaults.set(mode != "setup", forKey: WorkHours.onKey)
+        defaults.set("08:00", forKey: WorkHours.fromKey)
+        defaults.set("19:00", forKey: WorkHours.toKey)
         switch mode {
         case "problem":
             state.hold = HoldState(on: false, until: Calendar.current.date(byAdding: .hour, value: 19, to: today))

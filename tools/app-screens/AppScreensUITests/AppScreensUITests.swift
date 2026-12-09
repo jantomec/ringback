@@ -25,10 +25,22 @@ final class AppScreensUITests: XCTestCase {
         sleep(8)  // a simulator just booted shows a notification of its own over the top for a while
         shot("recents")
 
-        // The gear opens the app's own settings.
+        // The gear opens the app's settings; Model for Conversation, the models your Macs offer.
         app.buttons["Settings"].firstMatch.tap()
+        note("settings", app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        sleep(1)
+        shot("settings")
+        app.swipeUp()
+        sleep(1)
+        shot("settings-more")
+        app.swipeDown()
+        // A row's label also holds its value: "Model for Conversation, Default (Opus 5.5)".
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Model for Conversation'")).firstMatch.tap()
+        note("model setting", app.navigationBars["Model for Conversation"].waitForExistence(timeout: 5))
         sleep(1)
         shot("model-setting")
+        back(in: app)
+        sleep(1)
         app.buttons["Close"].firstMatch.tap()
         sleep(1)
 
@@ -47,15 +59,15 @@ final class AppScreensUITests: XCTestCase {
         details.element(boundBy: 3).tap()  // the second call: an answered one
         note("call details", app.staticTexts["Incoming Call"].waitForExistence(timeout: 5))
         shot("call-details")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        back(in: app)
         details.element(boundBy: 2).tap()  // the first call: one made from Sessions
         note("outgoing call details", app.staticTexts["Called from Sessions"].waitForExistence(timeout: 5))
         shot("call-details-outgoing")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        back(in: app)
         details.element(boundBy: 0).tap()  // the waiting call with a question
         note("waiting call details", app.staticTexts["Rings"].waitForExistence(timeout: 5))
         shot("waiting-details")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        back(in: app)
 
         // What sessions showed you: See All, then the image, pinched to zoom.
         app.buttons["See All"].firstMatch.tap()
@@ -97,7 +109,7 @@ final class AppScreensUITests: XCTestCase {
         note("a link", app.buttons["Open Link"].waitForExistence(timeout: 5))
         shot("shown-link")
         app.buttons["Done"].tap()
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        back(in: app)
 
         app.buttons["Sessions"].firstMatch.tap()
         note("sessions", app.navigationBars["Sessions"].waitForExistence(timeout: 5))
@@ -107,7 +119,7 @@ final class AppScreensUITests: XCTestCase {
         note("what a session showed", app.navigationBars["ringback"].waitForExistence(timeout: 5))
         sleep(1)
         shot("session-shown")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        back(in: app)
         // Held, a card offers its details: ringback, with a briefing.
         app.buttons.matching(identifier: "Session").element(boundBy: 2).press(forDuration: 1.2)
         note("session menu", app.buttons["Details"].waitForExistence(timeout: 5))
@@ -172,21 +184,16 @@ final class AppScreensUITests: XCTestCase {
         let open = setup.buttons["Open Settings"]
         note("set-up banner", open.waitForExistence(timeout: 10))
         shot("setup")
+        // Open Settings: the app's settings, where you enter the hub's address.
         open.tap()
-        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
-        if !settings.staticTexts["Work Hours"].waitForExistence(timeout: 5) {
-            // In the simulator it can open on Settings' first page instead: Apps, then Ringback.
-            print("APP-SCREENS \(look): Open Settings opened Settings' first page, not Ringback's")
-            reach(settings.staticTexts["Apps"], in: settings)
-            reach(settings.staticTexts["Ringback"], in: settings)
-        }
-        note("Ringback's page in Settings", settings.staticTexts["Work Hours"].waitForExistence(timeout: 10))
+        note("settings from the banner", setup.navigationBars["Settings"].waitForExistence(timeout: 5))
         sleep(1)
-        shot("settings")
-        settings.swipeUp()
+        shot("setup-settings")
+        setup.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Address'")).firstMatch.tap()
+        note("hub address", setup.navigationBars["Hub"].waitForExistence(timeout: 5))
         sleep(1)
-        shot("settings-more")
-        settings.terminate()
+        shot("setup-hub")
+        setup.terminate()
     }
 
     private func launch(_ seed: String) -> XCUIApplication {
@@ -201,12 +208,12 @@ final class AppScreensUITests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", caption)).firstMatch
     }
 
-    /// Scrolls until the element can be tapped, then taps it.
-    private func reach(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<15 where !(element.exists && element.isHittable) {
-            app.swipeUp()
-        }
-        if element.exists { element.tap() }
+    /// Back to the page before: in the navigation bar, or on a simulator whose bar is a rail at
+    /// the side (iPhone Duo), there.
+    private func back(in app: XCUIApplication) {
+        let inBar = app.navigationBars.buttons.element(boundBy: 0)
+        if inBar.exists { return inBar.tap() }
+        app.buttons.matching(NSPredicate(format: "identifier == 'BackButton' OR label == 'Back'")).firstMatch.tap()
     }
 
     private func shot(_ name: String) {

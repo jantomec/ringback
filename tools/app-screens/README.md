@@ -2,10 +2,10 @@
 
 Screenshots the iPhone app in a simulator, with sample calls, in light and dark, to review how
 it looks (`docs/design.md`, "When calls ring" and "The Sessions tab": the app as the Phone app,
-with Recents, Sessions and its settings in the Settings app). A simulator is fine for this:
+with Recents, Sessions and its settings, from the gear). A simulator is fine for this:
 it's SwiftUI's drawing, not ringing, push or audio.
 
-The project is the app's own sources (`app/Ringback`, `app/Settings.bundle`), built for a
+The project is the app's own sources (`app/Ringback`, `app/Shared`), built for a
 simulator without signing, and a UI test. The app shows the samples only in a debug build,
 when launched with `-RingbackSeed calls`, `problem`, `paired`, `speech` or `setup`
 (`app/Ringback/Seed.swift`); then it doesn't reach a hub and asks for no permissions. The
@@ -14,8 +14,9 @@ test saves, for each appearance:
   Calls, calls answered, missed, declined, called back, called from Sessions, one that
   didn't connect, one on another call, from today, yesterday, this week and earlier; and the
   hold switch beside the tabs, on hold until tomorrow's work hours;
-- `model-setting`: the app's own Settings sheet, from the gear: the models for conversation, one
-  not on a Mac, and a Mac asleep;
+- `settings` and `settings-more`: the app's settings, from the gear: the hub and whether it
+  answers, work hours, the model, listening, On-device Voice and the permissions;
+  `model-setting`, Model for Conversation: the models, one not on a Mac, and a Mac asleep;
 - `recents-swipe`: the waiting call with a question swiped open to its "Claude App" action;
 - `call-details`, `call-details-outgoing`, `waiting-details`: a call's details from its ⓘ;
 - `shown-all`, what sessions showed you, by day, from Recents' Shown shelf; `shown-image`,
@@ -35,8 +36,8 @@ test saves, for each appearance:
 - `speech-banner`: no speech computer linked, a call waiting for it, and the microphone off:
   the speech banner with "1 More Problem", then `speech-banner-all` with both;
 - `paired`: the sheet a phone shows once it has paired from the hub's portal;
-- `setup`: a phone that isn't set up, then `settings` and `settings-more`, Ringback's page in
-  the Settings app, from the banner's Open Settings.
+- `setup`: a phone that isn't set up, then `setup-settings`, the app's settings from the
+  banner's Open Settings, and `setup-hub`, its Hub page, where you enter the address.
 
 Needs Xcode, XcodeGen and an iOS simulator. Run from the repo root (about 3 min):
 
@@ -80,6 +81,15 @@ and a text tile's lines under its mark; both fixed for the second.
 in both appearances once the test tapped the pill on top (the first run found two, the app's
 behind the image's); the second showed the pill over the image's Share button, so it has a row
 of its own since.
+
+2026-12-09, with the settings moved from the Settings app into the app (four runs; the last,
+both appearances, 5 min 24 s). Xcode 27.1's iOS 27.1 runtime runs only the iPhone Duo, whose
+toolbar is a rail at the side, so the test finds a page's back button there too. Every screen
+was shown in both appearances but `call-details` and `call-details-outgoing`: the test opens a
+row's ⓘ by position, and the rows' order has changed since it was written, so it opened the
+outgoing call where it looked for an answered one (not fixed). The first run found the app
+aborting when its settings asked iOS about Siri, as a build without the Siri entitlement does:
+the samples don't ask since.
 
 ## The breathing light
 

@@ -2,8 +2,8 @@ import AVFoundation
 import SwiftUI
 
 /// The app, like the iPhone's Phone app: Recents, the call history, and Sessions, the sessions
-/// you can call, as tabs. Its settings are in the Settings app (AppSettings), but for those that
-/// can't be, on a sheet from the gear (SettingsSheet). The in-call screen covers both while you're
+/// you can call, as tabs. Its settings are on a sheet from the gear (SettingsSheet). The in-call
+/// screen covers both while you're
 /// on a call, until you minimise it to use the app, with a pill to go back (CallOnTop).
 struct RootView: View {
     let state: AppState
@@ -75,8 +75,8 @@ struct RootView: View {
             Task { await push.connect() }  // with the work hours, which may have changed in Settings
             Task { await OnDeviceVoice.prepare(state) }  // its model, while it's on
         }
-        // A setting changed in the Settings app while the app ran, or the app wrote one: new work
-        // hours, a new address or On-device voice go to the hub at once, and On-device
+        // A setting changed in the app's settings: new work hours, a new address or On-device
+        // voice go to the hub at once, and On-device
         // voice turned on gets its model.
         .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in
             Task { await push.settingsChanged() }

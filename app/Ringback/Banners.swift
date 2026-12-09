@@ -80,9 +80,9 @@ struct Banners: View {
         case .notSetUp:
             Banner(
                 systemImage: "gearshape.fill", title: "Set up Ringback",
-                message: "Enter your hub's address in Ringback's settings, such as 10.0.0.1."
+                message: "Enter your hub's address in Settings, such as 10.0.0.1, or pair from your hub's portal."
             ) {
-                Button("Open Settings", action: openSettings)
+                Button("Open Settings") { state.showsSettings = true }
             }
         case .notPaired:
             Banner(
@@ -108,7 +108,7 @@ struct Banners: View {
             Banner(
                 systemImage: "waveform.slash", title: "Claude can't talk on calls",
                 message: "Your speech computer isn't connected to your hub, so calls wait instead of ringing. "
-                    + "They ring once it's back, or now if you turn on On-device Voice in Ringback's settings."
+                    + "They ring once it's back, or now if you turn on On-device Voice in Settings."
                     + (waiting == 0 ? "" : waiting == 1 ? " One call is waiting." : " \(waiting) calls are waiting.")
             ) {
                 Button("Check Again") { checkAgain() }
@@ -123,9 +123,9 @@ struct Banners: View {
         case .microphone:
             Banner(
                 systemImage: "mic.slash.fill", title: "Microphone is off",
-                message: "Claude can't hear you on calls. Turn on Microphone in Ringback's settings."
+                message: "Claude can't hear you on calls. Turn on Microphone for Ringback in iOS Settings."
             ) {
-                Button("Open Settings", action: openSettings)
+                Button("Open iOS Settings", action: openSettings)
             }
         }
     }
@@ -163,8 +163,8 @@ struct Banners: View {
         if let url = Switchboard.url?.appending(path: "portal/pair") { openURL(url) }
     }
 
-    /// Ringback's page in the Settings app, where its settings and the Microphone switch are;
-    /// apps can't link any deeper than that.
+    /// Ringback's page in iOS's Settings, where its Microphone switch is; apps can't link any
+    /// deeper than that.
     private func openSettings() {
         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
     }

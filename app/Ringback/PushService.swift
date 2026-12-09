@@ -94,8 +94,7 @@ final class PushService: NSObject, PKPushRegistryDelegate {
         await state.refreshShown()
     }
 
-    /// A setting changed: in the Settings app, which the app hears when it next runs, or by
-    /// the app itself. If it's the hub's address, the work hours or On-device voice, the
+    /// A setting changed, in the app's settings. If it's the hub's address, the work hours or On-device voice, the
     /// hub gets them now, so they apply from the next call. (Turned on, On-device voice
     /// also lets the calls that wait for the speech computer ring now.)
     @MainActor
@@ -106,12 +105,12 @@ final class PushService: NSObject, PKPushRegistryDelegate {
     }
 
     /// A pairing link (ringback://pair?hub=…&code=…, from the hub's portal): sets the hub's
-    /// address, as the Settings app would, and pairs with the code, now or once the push
+    /// address, as Settings' Hub page would, and pairs with the code, now or once the push
     /// token has come. Not a link of that shape: nothing happens.
     @MainActor
     func open(_ url: URL) async {
-        // From the Settings app, whose page has a link to the app's own settings.
-        if url.scheme == "ringback", url.host() == "model" {
+        // ringback://settings opens the app's settings.
+        if url.scheme == "ringback", url.host() == "settings" {
             state.showsSettings = true
             return
         }

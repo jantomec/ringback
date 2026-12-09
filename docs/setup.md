@@ -374,10 +374,11 @@ xcrun devicectl device install app --device <UDID> app/build/Build/Products/Debu
   the Communication Notifications capability, so it shows as a message from the session.
   Automatic signing adds both to your App IDs the first time, with Xcode signed in.
 
-Open the app and allow the microphone and notifications. Its settings are in the Settings
-app, under **Settings → Apps → Ringback** (the app's banner, "Set up Ringback", has a button
-that opens it): enter the hub's address under **Hub**, e.g. `10.0.0.1` (port 8787 is the
-default), so the app can reach the hub, then go back to the app.
+Open the app and allow the microphone, notifications and Siri. Its settings are in the app,
+from the gear at the top of Recents or Sessions (the app's banner, "Set up Ringback", has a
+button that opens them): under **Hub**, tap **Address** and enter the hub's address, e.g.
+`10.0.0.1` (port 8787 is the default), or `https://` and the name of a hub behind HTTPS. The row
+under it says whether the hub answers.
 
 Then pair the phone with the hub: the hub rings, and lists calls and sessions for, only a
 phone that proves it's yours. The app's banner, "Pair this iPhone", has a **Pair** button,
