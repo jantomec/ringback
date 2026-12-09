@@ -1526,7 +1526,9 @@ host unable to read their calls.
   thing passed to it got, and whether the session listens and works. Built; left: trying it on
   a call.
 - [ ] **Ringback in the car** (In the car). A call rings and talks in the car already (tried
-  in a real car). Left, if wanted: Ringback's own screens there, which need the Communication
-  entitlement from Apple (there's no development route), Siri's `INStartCallIntent`, and
-  Recents and Sessions as lists. A widget on CarPlay's Dashboard, or Siri, needs no
-  entitlement. Undecided.
+  in a real car), but you can't start one there: calling a session means picking up the phone.
+  Decided (2026-12-09): Ringback's own screens in the car, so you can call a session from the
+  car as the Phone app calls from its Recents and Favorites. They need the Communication
+  entitlement from Apple (there's no development route); you submit the request, and Apple
+  gives no time. Then: Recents and Sessions as lists, a tap to call, and Siri's
+  `INStartCallIntent`.
