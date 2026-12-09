@@ -740,18 +740,18 @@ documented (not checked).
 
 ## In the car
 
-Nothing for CarPlay is built or tried yet. These facts were checked against Apple's documentation on
-2026-12-09, mostly the CarPlay Developer Guide's October 2026 edition
-(developer.apple.com/download/files/CarPlay-Developer-Guide.pdf):
+A call rings and talks in a car with CarPlay as any phone call does, with no CarPlay code
+(tried in a real car, 2026-12-09). Nothing for CarPlay is built. The facts below were checked
+against Apple's documentation on 2026-12-09, mostly the CarPlay Developer Guide's October
+2026 edition (developer.apple.com/download/files/CarPlay-Developer-Guide.pdf):
 
-- **A call may ring and talk in the car without any CarPlay code.** Apple's only statement
-  on this is from WWDC17 (session 719): "Any app that has already implemented CallKit gets a
-  CarPlay interface for incoming and active calls." No current page repeats it. A forum
-  report from an iOS 27.2 beta (thread 849047, September 2026, unanswered) says an outgoing
-  CallKit call with a generic handle showed nothing on the car's screen. Ringback's calls use
-  that kind of handle. Not checked yet. It can be checked without a car: Xcode 27's Device
-  Hub includes CarPlay Simulator, which runs CarPlay on an iPhone attached by a USB cable, as
-  a car would.
+- **Calls need no CarPlay code.** Apple's only statement on this is from WWDC17 (session 719):
+  "Any app that has already implemented CallKit gets a CarPlay interface for incoming and
+  active calls." No current page repeats it. A forum report from an iOS 27.2 beta (thread
+  849047, September 2026, unanswered) says an outgoing CallKit call with a generic handle
+  showed nothing on the car's screen. A call from the app to a session (outgoing, generic
+  handle) hasn't been tried in the car. Xcode 27's Device Hub includes CarPlay Simulator,
+  which runs CarPlay on an iPhone attached by a USB cable, as a car would.
 - **Ringback's own screens in the car need an entitlement Apple approves.** You request it at
   developer.apple.com/carplay and name the app's category. Apple gives no time for approval
   and says to request it early; forum posts report weeks. An app can have only one category.
@@ -770,11 +770,30 @@ Nothing for CarPlay is built or tried yet. These facts were checked against Appl
   CarPlay Simulator). A CarPlay app runs only in CarPlay Simulator or a car, from a
   provisioning profile that holds the entitlement. The guide also says to set signing by hand,
   though Apple's Account Help says automatic signing handles CarPlay.
+- **There is no development route around the approval,** even for an app only its developer
+  installs. A development build with the entitlement fails in Xcode 27.2: "Entitlement
+  com.apple.developer.carplay-communication requires approval from Apple to include in a
+  profile. Please request access to the associated capability. To continue building for
+  device during request processing, remove entitlement and add upon approval." On iOS "every
+  entitlement claimed by the app must be in the profile's allowlist" (TN3125), and Developer
+  Mode only lets locally installed apps run. A few capabilities can be used in development
+  without approval, such as Family Controls, but CarPlay isn't one of them. Apple's Account
+  Help names the request: Identifiers, the App ID, Capability Requests.
+- **Widgets reach the car without the entitlement** (iOS 26): "Your app does not need to be a
+  CarPlay app to support widgets." A widget in the small home-screen size
+  (`.systemSmall`) shows to the left of CarPlay's Dashboard, if you pick it in Settings →
+  General → CarPlay. It can't open the app there unless the app is a CarPlay app. Whether its
+  buttons work in a non-CarPlay app is unclear: the guide says widgets "support interaction on
+  touchscreen vehicles", while WidgetKit's page says that without CarPlay integration the
+  system dims the widget "to indicate that a tap doesn't have an effect". Ringback's widget is
+  only on the Lock Screen now. Live Activities show in CarPlay too, but "buttons and toggles
+  on Live Activities don't perform actions in CarPlay".
 - **What sessions show you stays on the phone.** No template shows a document, and the guide
   says never to show a message's content on the car's screen.
 - **Calling a session from the car without the entitlement isn't documented.** In June 2026
   Apple staff wrote that Siri with App Intents "will provide a path in CarPlay" (forum thread
-  831674). A third-party report (thread 831675) says that tapping a call in CarPlay's Phone
+  831674). iOS 27's `phone.startCall` App Intents schema "starts calls when people say phrases
+  like 'Make a call to Bill'", but its pages don't mention CarPlay. A third-party report (thread 831675) says that tapping a call in CarPlay's Phone
   Recents sends `INStartCallIntent` to its app. Ringback keeps its calls out of the Phone
   app's Recents (`includesCallsInRecents` is off). Neither path has been checked.
 
@@ -1191,6 +1210,8 @@ Ringback is a working prototype. Here is what has been tried on the real phone w
 current code, and what has only been checked offline.
 
 **Tried on the phone** (locked, on mobile data, with AirPods, unless it says otherwise):
+- In a car with CarPlay (2026-12-09, by you; how the phone was set up wasn't noted): a call
+  rings and talks like any other phone call, with no CarPlay code in the app.
 - A call placed through the agent as a session's mod places it, by hand rather than from a
   Claude Code session: it rings, the audio connects while it rings, and the voice starts
   0.1–0.4 s after you answer. You talk it through and interrupt it (Haiku knew what you'd
@@ -1504,7 +1525,8 @@ host unable to read their calls.
   whether the session got something or why it isn't answering, the voice checks how far each
   thing passed to it got, and whether the session listens and works. Built; left: trying it on
   a call.
-- [ ] **Ringback in the car** (In the car). First, a call through CarPlay Simulator in Device
-  Hub, with the phone on a USB cable, to see whether it rings and talks on the car's screen.
-  Then, if Ringback's own screens are wanted in the car: the Communication entitlement,
-  requested from Apple, Siri's `INStartCallIntent`, and Recents and Sessions as lists.
+- [ ] **Ringback in the car** (In the car). A call rings and talks in the car already (tried
+  in a real car). Left, if wanted: Ringback's own screens there, which need the Communication
+  entitlement from Apple (there's no development route), Siri's `INStartCallIntent`, and
+  Recents and Sessions as lists. A widget on CarPlay's Dashboard, or Siri, needs no
+  entitlement. Undecided.

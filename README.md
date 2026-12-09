@@ -189,7 +189,7 @@ What each item means is under "Next" in [docs/design.md](docs/design.md).
 - [ ] The voice calls back rather than wait on the line, without the minute between calls: built, to try on a call
 - [ ] The voice's style from real phone calls: telling in parts, the next ready for your mm-hmm: built, to try on calls
 - [ ] The agent troubleshooting its link with a session: built, to try on a call
-- [ ] Ringback in the car (CarPlay): first whether a call rings and talks there, then its own screens if wanted
+- [ ] Ringback in the car (CarPlay): calls already ring and talk there; its own screens need Apple's approval, undecided
 
 <details>
 <summary><b>Repository and development</b></summary>
