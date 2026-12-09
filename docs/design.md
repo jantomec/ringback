@@ -1425,8 +1425,8 @@ how things look):
 - the voice checking on the session (`check_session`: the agent's tests and `TestRealCheck`
   with Opus 5.5, once); not on a call yet;
 - calling a session by Siri (Calling a session by Siri): matching the names (`tools/siri-names`,
-  19 of 19), and the app and its Siri extension compiling without signing; not yet signed,
-  installed or tried on the phone.
+  19 of 19), and the app with its Siri extension signed and installed on the phone; not yet
+  tried on the phone.
 
 ## Next
 
@@ -1563,5 +1563,5 @@ host unable to read their calls.
   car as the Phone app calls from its Recents and Favorites. They need the Communication
   entitlement from Apple (there's no development route); you submit the request, and Apple
   gives no time. Then: Recents and Sessions as lists, with a tap to call. Siri's
-  `INStartCallIntent` (Calling a session by Siri) is built; left: signing it (Xcode needs your
-  developer account) and trying it on the phone and in the car.
+  `INStartCallIntent` (Calling a session by Siri) is built and on the phone; left: trying it on
+  the phone and in the car.
