@@ -1324,7 +1324,8 @@ func (c *Calls) publish(ctx context.Context, resend <-chan struct{}) {
 					for _, e := range listed {
 						names = append(names, fmt.Sprintf("%s (%s)", e["project"], prefix(e["session_id"].(string), 8)))
 					}
-					c.log("sessions listening, told the hub: " + or(strings.Join(names, ", "), "none"))
+					c.log(fmt.Sprintf("sessions listening, told the hub: %s; with ringback off: %d",
+						or(strings.Join(names, ", "), "none"), len(off)))
 				}
 				sent, failing = string(data), false
 			}
