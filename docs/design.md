@@ -797,6 +797,35 @@ against Apple's documentation on 2026-12-09, mostly the CarPlay Developer Guide'
   Recents sends `INStartCallIntent` to its app. Ringback keeps its calls out of the Phone
   app's Recents (`includesCallsInRecents` is off). Neither path has been checked.
 
+### Calling a session by Siri
+
+"Call webshop on Ringback" calls a session the way the Sessions tab's green phone does. The
+CarPlay Communication category requires this (Siri's `INStartCallIntent`). It also gives you a
+way to call from the car before Apple approves Ringback's own screens there.
+
+- **Finding the session.** Ringback's Intents extension (`app/Intents`) fetches the sessions
+  you can call from the hub. It uses the address, token and key the app already shares with
+  its other extensions. Then it matches what Siri heard against each session's name ("project ·
+  title"), ignoring case, accents, punctuation and spaces, so "web shop" finds "webshop"
+  (`tools/siri-names`). The best match wins: the whole name, the project or the title; then the
+  start of one, or words that are all in one; then a single word of three letters or more.
+- **What Siri says.** One match calls it. Two to five, and Siri asks which one. None, and Siri
+  says it found nobody by that name. If the hub can't be reached, Siri says Ringback's calling
+  service isn't available.
+- **Starting the call.** The extension hands the call to the app, which starts it through
+  CallKit. Apple says not to start the call from the extension, and an extension can't use
+  CallKit's call controller.
+- **Teaching Siri the names.** The app asks once whether Siri may use Ringback. It then tells
+  Siri the projects and titles of the sessions it lists, and each session you call. Apple
+  doesn't promise that Siri uses them.
+- **Why an extension.** Apple's calling sample uses one. To take the intent itself, the app
+  would have to support several windows. And Siri only accepts another spelling of the app's
+  name ("Ring Back") from an app with an extension.
+
+Apple doesn't say, so none of this is checked: whether Siri starts the app in the background
+for the call, whether it works on a locked phone, whether it works in CarPlay without the
+entitlement, and how Siri writes down a name that isn't in Contacts.
+
 ## Staying up
 
 - **The agent** writes what it keeps to `voice-state.json` beside its socket
@@ -1394,7 +1423,10 @@ how things look):
   of silence, without a turn of the model's (the agent's tests, `tools/hub-check` for the
   pause, and `TestRealInstallments` with Opus 5.5, once); not on a call yet;
 - the voice checking on the session (`check_session`: the agent's tests and `TestRealCheck`
-  with Opus 5.5, once); not on a call yet.
+  with Opus 5.5, once); not on a call yet;
+- calling a session by Siri (Calling a session by Siri): matching the names (`tools/siri-names`,
+  19 of 19), and the app and its Siri extension compiling without signing; not yet signed,
+  installed or tried on the phone.
 
 ## Next
 
@@ -1530,5 +1562,6 @@ host unable to read their calls.
   Decided (2026-12-09): Ringback's own screens in the car, so you can call a session from the
   car as the Phone app calls from its Recents and Favorites. They need the Communication
   entitlement from Apple (there's no development route); you submit the request, and Apple
-  gives no time. Then: Recents and Sessions as lists, a tap to call, and Siri's
-  `INStartCallIntent`.
+  gives no time. Then: Recents and Sessions as lists, with a tap to call. Siri's
+  `INStartCallIntent` (Calling a session by Siri) is built; left: signing it (Xcode needs your
+  developer account) and trying it on the phone and in the car.

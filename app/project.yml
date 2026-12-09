@@ -25,6 +25,7 @@ targets:
       - package: WebRTC
       - target: RingbackControls
       - target: RingbackNotifications
+      - target: RingbackIntents
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(RINGBACK_BUNDLE_ID)
@@ -45,6 +46,8 @@ targets:
         # What a session shows you arrives as a message from it (Notifications): the app has
         # the capability, its extension can't.
         com.apple.developer.usernotifications.communication: true
+        # "Call webshop on Ringback" (RingbackIntents).
+        com.apple.developer.siri: true
     info:
       path: Ringback/Info.plist
       properties:
@@ -53,8 +56,13 @@ targets:
         UILaunchScreen: {}
         UIBackgroundModes: [voip, audio, remote-notification]
         # What a session shows you arrives as a message from it (Notifications).
-        NSUserActivityTypes: [INSendMessageIntent]
+        # A call Siri hands over (RingbackIntents) is an INStartCallIntent.
+        NSUserActivityTypes: [INSendMessageIntent, INStartCallIntent]
         NSMicrophoneUsageDescription: Ringback uses the microphone so you can talk to your Claude Code sessions.
+        NSSiriUsageDescription: Siri can call your Claude Code sessions, as in "Call webshop on Ringback".
+        # How speech recognition may write the app's name; Siri takes these only with an Intents extension.
+        INAlternativeAppNames:
+          - INAlternativeAppName: Ring Back
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         # ringback://pair?hub=…&code=…, the link the hub's portal opens to pair this phone.
@@ -122,5 +130,38 @@ targets:
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
           NSExtensionAttributes:
             IntentsSupported: [INSendMessageIntent]
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+  # Siri's "Call webshop on Ringback": finds the session you named and hands the call to the
+  # app (Intents/IntentHandler.swift).
+  RingbackIntents:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Intents
+      - Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(RINGBACK_BUNDLE_ID).intents
+        DEVELOPMENT_TEAM: $(RINGBACK_TEAM_ID)
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
+    entitlements:
+      path: Intents/RingbackIntents.entitlements
+      properties:
+        keychain-access-groups: [$(AppIdentifierPrefix)$(RINGBACK_BUNDLE_ID).shared]
+    info:
+      path: Intents/Info.plist
+      properties:
+        CFBundleDisplayName: Ringback
+        RingbackKeychainGroup: $(AppIdentifierPrefix)$(RINGBACK_BUNDLE_ID).shared
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.intents-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).IntentHandler
+          NSExtensionAttributes:
+            IntentsSupported: [INStartCallIntent]
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true

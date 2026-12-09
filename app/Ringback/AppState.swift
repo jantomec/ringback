@@ -275,7 +275,10 @@ final class AppState {
     @MainActor
     func refreshContacts() async {
         guard Switchboard.url != nil, let token else { return }
-        if let found = try? await Switchboard.contacts(token: token), found != contacts { contacts = found }
+        if let found = try? await Switchboard.contacts(token: token), found != contacts {
+            contacts = found
+            SiriCalls.teach(found)
+        }
     }
 
     /// Fetches what sessions showed you from the hub. If it can't be reached, the list stays as

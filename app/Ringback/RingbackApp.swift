@@ -9,6 +9,8 @@ struct RingbackApp: App {
     var body: some Scene {
         WindowGroup {
             RootView(state: delegate.state, push: delegate.push, calls: delegate.calls)
+                .onContinueUserActivity(SiriCalls.activityType) { delegate.callFromSiri($0) }
+                .task { SiriCalls.askOnce() }
         }
     }
 }
@@ -73,6 +75,30 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             let reached = await ConnectionCheck.run(token: token)
             if reached { await state.refreshWaiting() }
             completion(reached ? .newData : .failed)
+        }
+    }
+
+    /// A call Siri hands over ("Call webshop on Ringback"), in case it comes here rather than
+    /// to the window (onContinueUserActivity).
+    func application(
+        _ application: UIApplication, continue userActivity: NSUserActivity,
+        restorationHandler: @escaping ([any UIUserActivityRestoring]?) -> Void
+    ) -> Bool {
+        guard userActivity.activityType == SiriCalls.activityType else { return false }
+        callFromSiri(userActivity)
+        return true
+    }
+
+    /// Calls the session Siri found, as the Sessions tab's green phone does. One already
+    /// starting, or a call you're on, keeps it from starting twice.
+    func callFromSiri(_ activity: NSUserActivity) {
+        Task { @MainActor [state, calls] in
+            if SiriCalls.contact(activity, in: state.contacts) == nil { await state.refreshContacts() }
+            guard let contact = SiriCalls.contact(activity, in: state.contacts) else {
+                state.callBackProblem = String(localized: "Can't call: Siri named a session that isn't in Sessions.")
+                return
+            }
+            calls.callContact(contact)
         }
     }
 

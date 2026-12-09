@@ -179,6 +179,7 @@ final class CallService: NSObject, CXProviderDelegate {
             id: UUID().uuidString.lowercased(), project: contact.project, subject: contact.subject, ringAt: .now,
             outcome: .onCall, voice: contact.voice, contact: true, session: contact.session)
         startCall(UUID(), record)
+        SiriCalls.donate(contact)
     }
 
     /// Calls a call that waits for your work hours now, straight away, as a call back does: its

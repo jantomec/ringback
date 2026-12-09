@@ -9,6 +9,8 @@ app/Controls/Info.plist
 app/Controls/RingbackControls.entitlements
 app/Notifications/Info.plist
 app/Notifications/RingbackNotifications.entitlements
+app/Intents/Info.plist
+app/Intents/RingbackIntents.entitlements
 
 # Build output
 app/build/
