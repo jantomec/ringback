@@ -31,6 +31,10 @@ func TestSwitchingRingbackFromThePhone(t *testing.T) {
 	if len(listed) != 1 || listed[0]["sessions"].([]map[string]any)[0]["ringback"] != false {
 		t.Fatalf("the phone's list: %v", listed)
 	}
+	// Once it's closed, it's still there to resume, though it never had ringback on.
+	if listed := c.projects.list(nil); len(listed) != 1 || listed[0]["sessions"].([]map[string]any)[0]["running"] != false {
+		t.Fatalf("closed, to resume: %v", listed)
+	}
 
 	// Resuming it from the phone switches ringback on in it rather than opening a window.
 	started, status, _ := c.start(folderID(folder), sessionA)

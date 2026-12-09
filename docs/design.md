@@ -645,8 +645,9 @@ Mac's agent opens a Ghostty window in the project's folder and types Claude Code
 into your shell there, with ringback on. The session shows in Sessions within seconds, and you
 call it like any other.
 
-- **What the agent remembers.** Each session that listens: its folder, its title and when it
-  last listened (`projects.json` beside the agent's state). At its start it adds the sessions
+- **What the agent remembers.** Each session that runs with the mod, ringback on or off: its
+  folder, its title and when it last ran (`projects.json` beside the agent's state), so a
+  session you close can be resumed though ringback was never on in it. At its start it adds the sessions
   of the calls it remembers (it keeps them a day), and the first time, what the mod remembers:
   the sessions that have ringback on, each with the folder its transcript names (a session
   forgets itself in the mod when you switch ringback off, so this is the smaller source). A
@@ -668,6 +669,7 @@ call it like any other.
   listens. Researched before building (best practices from Apple's guidelines, Home, Find My,
   the Claude app): one list of what runs, the state shown in place, no confirmation for what
   the phone can undo, and failures on the item, not in an alert.
+- **The portal** has the same: Sessions and Start a Session ("The hub's portal").
 - **"Connect to it instead".** A project's page in the sheet lists its running sessions first:
   one with ringback off has Turn On, rather than a second copy; resuming a running session
   switches ringback on in it.
@@ -1062,6 +1064,12 @@ every 5 s by a small script, with no framework; light and dark, and laid out for
   map: the hold, the calls live and waiting, the sessions with their Macs, the phones' facts
   (last check-in, last push, work hours, On-device voice, read-only) and the nodes and Macs.
 - **Calls:** the last 50, waiting ones first, grouped by day, with their events.
+- **Sessions:** what the app's Sessions tab has, but calling: each linked Mac's sessions with
+  ringback on, with Turn Off, and those running with it off, with Turn On; a session started
+  from here shows as starting until it listens. Its Start a Session page asks each Mac for its
+  projects, as the app's + does: New Session, a running session's Turn On, and Resume. The
+  pages name a session by the start of its ID, as they do a call, and the hub finds the whole
+  one in what the Mac last said.
 - **Log:** the hub's last 500 lines, newest first.
 - **Setup:** how to add a speech node, a Mac, the phone and Apple push, with each link's
   address and token from `hub.toml` (hidden until shown, with a copy button).
@@ -1489,9 +1497,10 @@ how things look):
   `off` (the mod's tests), and Ghostty's AppleScript run from a terminal; switching ringback
   on and off: the mod's check-ins and its taking off (the mod's tests), the agent's switch
   and lists (`TestSwitchingRingbackFromThePhone`), the hub passing them on and listing
-  sessions with ringback off (`TestStartingSessions`); not yet from the agent's service or the
-  phone, and the screens not yet seen (`tools/app-screens` can't run on this Mac's simulator
-  now);
+  sessions with ringback off (`TestStartingSessions`), the portal's Sessions and Start pages
+  (`TestPortalSessions`, and snapshots in WebKit at a phone's width, light and dark); not yet
+  from the agent's service or the phone, and the app's screens not yet seen
+  (`tools/app-screens` can't run on this Mac's simulator now);
 - calling a session by Siri (Calling a session by Siri): matching the names (`tools/siri-names`,
   19 of 19), and the app with its Siri extension signed and installed on the phone; not yet
   tried on the phone.
@@ -1637,5 +1646,5 @@ host unable to read their calls.
 - [ ] **Starting a session from the phone** (Starting a session from the phone): the + on
   Sessions opens a Ghostty window on a Mac, with a new session in a project where ringback has
   been on, or a past session resumed, with ringback on; Sessions lists the sessions running
-  with ringback off, and switches ringback on and off in them. Built; left: trying it from the
-  phone.
+  with ringback off, and switches ringback on and off in them; the portal has the same. Built;
+  left: trying it from the phone.

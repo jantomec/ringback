@@ -48,7 +48,7 @@ func parsePortalPages() map[string]*template.Template {
 	}
 	base := template.Must(template.New("base").Funcs(funcs).ParseFS(portalFiles, "portal/base.html"))
 	pages := map[string]*template.Template{}
-	for _, name := range []string{"status", "calls", "log", "setup", "pair", "login", "code", "noaccount", "message"} {
+	for _, name := range []string{"status", "calls", "sessions", "start", "log", "setup", "pair", "login", "code", "noaccount", "message"} {
 		pages[name] = template.Must(template.Must(base.Clone()).ParseFS(portalFiles, "portal/"+name+".html"))
 	}
 	return pages
@@ -157,6 +157,10 @@ func portal(w http.ResponseWriter, r *http.Request) {
 				back = "/portal/calls"
 			}
 			http.Redirect(w, r, back, http.StatusSeeOther)
+		case "/portal/ringback":
+			ringbackForm(w, r, s, base)
+		case "/portal/start":
+			startForm(w, r, s, base)
 		case "/portal/forget":
 			// Any name the hub has seen, however long: a link's hello gives it, unbounded.
 			kind, name := r.PostFormValue("kind"), r.PostFormValue("name")
@@ -195,6 +199,13 @@ func portal(w http.ResponseWriter, r *http.Request) {
 	case "/portal/calls":
 		base.Title, base.Page, base.Refresh, base.Data = "Calls", "calls", refreshEvery, callsData()
 		render(w, http.StatusOK, "calls", base)
+	case "/portal/sessions":
+		base.Title, base.Page, base.Refresh, base.Data = "Sessions", "sessions", refreshEvery, sessionsData()
+		render(w, http.StatusOK, "sessions", base)
+	case "/portal/start":
+		// Not refreshed: it asks every Mac, and you're choosing.
+		base.Title, base.Page, base.Data = "Start a Session", "sessions", startData()
+		render(w, http.StatusOK, "start", base)
 	case "/portal/log":
 		base.Title, base.Page, base.Refresh, base.Data = "Log", "log", refreshEvery, logData()
 		render(w, http.StatusOK, "log", base)

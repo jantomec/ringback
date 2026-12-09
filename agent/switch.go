@@ -30,6 +30,8 @@ func (c *Calls) checkIn(session, project, folder string) map[string]any {
 		c.notifyChanged()
 	}
 	c.present[session] = presence{time.Now(), project, folder}
+	// Remembered as one that has had ringback on is: once it's closed, the phone can resume it.
+	c.projects.remember(session, folder, c.titles.of(session))
 	if c.switchOn[session] {
 		delete(c.switchOn, session)
 		c.log("ringback on in session " + prefix(session, 8) + ", as the phone asked")

@@ -1,0 +1,72 @@
+{{define "content"}}{{with .Data}}
+<div class="head">
+  <h1>Sessions</h1>
+  <p class="updated">Updated {{$.Updated}}</p>
+</div>
+<p class="lede">The Claude Code sessions running on your Macs. With ringback on, a session calls you and you can call it from the app; off, it keeps running, but can't call you, and you can't call it.</p>
+<p><a class="btn" href="/portal/start">Start a Session</a></p>
+{{- if .Starting}}
+<h2>Starting</h2>
+<div class="group">
+  {{- range .Starting}}
+  <div class="row">
+    <span class="lead{{if not .Late}} live{{end}}" aria-hidden="true"><svg class="ic"><use href="#t-sessions"/></svg></span>
+    <div class="body">
+      <div class="title">{{.Project}}</div>
+      {{- if .Title}}<div class="sub">{{.Title}}</div>{{end}}
+      <div class="sub{{if .Late}} bad{{else}} quiet{{end}}">{{if .Late}}Not listening yet. It may be waiting for an answer in Ghostty on {{.Mac}}.{{else}}Starting on {{.Mac}}…{{end}}</div>
+    </div>
+  </div>
+  {{- end}}
+</div>
+{{- end}}
+{{- range .Macs}}
+{{- $mac := .Name}}
+<h2><span class="on-mac"><svg class="ic" aria-hidden="true"><use href="#m-mac"/></svg><span>{{.Name}}</span></span></h2>
+<div class="group">
+  {{- range .On}}
+  <div class="row session">
+    <span class="lead ok" aria-hidden="true"><svg class="ic"><use href="#t-calls"/></svg></span>
+    <div class="body">
+      <div class="title">{{.Project}}{{if .Waiting}} <span class="badge">{{if .Question}}Question{{else}}Call{{end}} waiting</span>{{end}}</div>
+      <div class="sub">{{if .Subject}}{{.Subject}}{{else}}No briefing yet{{end}}</div>
+      <div class="sub quiet">{{if .Pending}}{{.Pending}}{{else}}{{.Since}}{{end}}</div>
+    </div>
+    {{- if not .Pending}}
+    <form method="post" action="/portal/ringback"{{if .Waiting}} data-confirm="{{if .Question}}Its question goes to the terminal on the Mac, and its waiting call won't ring.{{else}}Its waiting call won't ring.{{end}} Turn ringback off?"{{end}}>
+      <input type="hidden" name="csrf" value="{{$.CSRF}}">
+      <input type="hidden" name="mac" value="{{$mac}}">
+      <input type="hidden" name="session" value="{{.Short}}">
+      <input type="hidden" name="ringback" value="off">
+      <button type="submit" class="btn plain">Turn Off</button>
+    </form>
+    {{- end}}
+  </div>
+  {{- end}}
+  {{- range .Off}}
+  <div class="row session">
+    <span class="lead" aria-hidden="true"><svg class="ic"><use href="#t-sessions"/></svg></span>
+    <div class="body">
+      <div class="title">{{.Project}}</div>
+      <div class="sub quiet">{{if .Pending}}{{.Pending}}{{else}}Ringback off{{end}}</div>
+    </div>
+    {{- if not .Pending}}
+    <form method="post" action="/portal/ringback">
+      <input type="hidden" name="csrf" value="{{$.CSRF}}">
+      <input type="hidden" name="mac" value="{{$mac}}">
+      <input type="hidden" name="session" value="{{.Short}}">
+      <input type="hidden" name="ringback" value="on">
+      <button type="submit" class="btn">Turn On</button>
+    </form>
+    {{- end}}
+  </div>
+  {{- end}}
+  {{- if and (not .On) (not .Off)}}
+  <div class="row empty">No Claude Code session is running on this Mac.</div>
+  {{- end}}
+</div>
+{{- else}}
+<div class="group"><div class="row empty">No Mac is awake and linked to the hub.</div></div>
+{{- end}}
+<p class="foot">A Mac that's asleep isn't listed. Turning ringback on takes up to 5 s, as the session checks in with its Mac.</p>
+{{end}}{{end}}

@@ -1,0 +1,77 @@
+{{define "content"}}{{with .Data}}
+<div class="head">
+  <h1>Start a Session</h1>
+</div>
+<p class="lede">A Ghostty window opens on the Mac, in the project's folder, and starts Claude Code there with ringback on: a new session, or a past one resumed. A session that's running already has ringback turned on instead.</p>
+{{- with .Empty}}
+<div class="group"><div class="row empty">{{.}}</div></div>
+{{- end}}
+{{- if .Projects}}
+<div class="group">
+  {{- range .Projects}}
+  {{- $p := .}}
+  <details class="call">
+    <summary>
+      <span class="lead" aria-hidden="true"><svg class="ic"><use href="#t-sessions"/></svg></span>
+      <div class="body">
+        <div class="title">{{.Name}}</div>
+        <div class="sub quiet">{{if $.Data.Several}}{{.Mac}}{{if .LastUsed}} · {{end}}{{end}}{{.LastUsed}}</div>
+      </div>
+    </summary>
+    <div class="start">
+      {{- range .Running}}
+      <div class="row">
+        <div class="body">
+          <div class="title">{{.Title}}</div>
+          <div class="sub quiet">{{if .Ringback}}Running, ringback on: it's in Sessions{{else}}Running, ringback off{{end}}</div>
+        </div>
+        {{- if not .Ringback}}
+        <form method="post" action="/portal/start">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}">
+          <input type="hidden" name="mac" value="{{$p.Mac}}">
+          <input type="hidden" name="project" value="{{$p.ID}}">
+          <input type="hidden" name="name" value="{{$p.Name}}">
+          <input type="hidden" name="title" value="{{.Title}}">
+          <input type="hidden" name="session" value="{{.Short}}">
+          <button type="submit" class="btn">Turn On</button>
+        </form>
+        {{- end}}
+      </div>
+      {{- end}}
+      <div class="row">
+        <div class="body"><div class="title">New Session</div></div>
+        <form method="post" action="/portal/start">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}">
+          <input type="hidden" name="mac" value="{{$p.Mac}}">
+          <input type="hidden" name="project" value="{{$p.ID}}">
+          <input type="hidden" name="name" value="{{$p.Name}}">
+          <button type="submit" class="btn">Start</button>
+        </form>
+      </div>
+      {{- range .Resume}}
+      <div class="row">
+        <div class="body">
+          <div class="title">{{.Title}}</div>
+          {{- if .Seen}}<div class="sub quiet">Last ran {{.Seen}}</div>{{end}}
+        </div>
+        <form method="post" action="/portal/start">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}">
+          <input type="hidden" name="mac" value="{{$p.Mac}}">
+          <input type="hidden" name="project" value="{{$p.ID}}">
+          <input type="hidden" name="name" value="{{$p.Name}}">
+          <input type="hidden" name="title" value="{{.Title}}">
+          <input type="hidden" name="session" value="{{.Short}}">
+          <button type="submit" class="btn plain">Resume</button>
+        </form>
+      </div>
+      {{- end}}
+    </div>
+  </details>
+  {{- end}}
+</div>
+{{- end}}
+{{- with .Silent}}
+<p class="foot">{{range $i, $m := .}}{{if $i}}, {{end}}{{$m}}{{end}} didn't answer.</p>
+{{- end}}
+<p class="foot">Projects are the folders where a Claude Code session has run on a Mac, the most recently used first. A Mac that's asleep isn't listed. <a href="/portal/sessions">Back to Sessions</a></p>
+{{end}}{{end}}

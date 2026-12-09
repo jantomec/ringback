@@ -105,6 +105,9 @@ struct BottomBar: View {
     static let inset: CGFloat = 4
     /// Between the capsule and the switch.
     static let spacing: CGFloat = 10
+    /// What a scrolling screen leaves at its end so its last item can scroll clear of the bar,
+    /// which floats over it.
+    static let clearance: CGFloat = pillHeight + 2 * inset + 24
 
     var body: some View {
         GlassEffectContainer(spacing: Self.spacing) {

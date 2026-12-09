@@ -473,6 +473,10 @@ span.badge.wait { color: var(--wait-text); background: color-mix(in srgb, var(--
 .btn:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); }
 .btn.quiet { background: var(--fill); color: var(--bad-text); }
 .btn.quiet:hover { background: color-mix(in srgb, var(--bad) 14%, transparent); }
+/* For what's easy to undo, as turning ringback off or resuming a session: neither the
+   accent's nor the red's. */
+.btn.plain { background: var(--fill); color: var(--text); }
+.btn.plain:hover { background: color-mix(in srgb, var(--text) 14%, transparent); }
 
 /* Label and value, as in Settings. */
 .facts { margin: 0; padding-bottom: 4px; }

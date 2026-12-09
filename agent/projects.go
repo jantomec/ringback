@@ -1,8 +1,8 @@
 package main
 
 // Starting a session from the phone ("Starting a session from the phone" in docs/design.md).
-// The agent remembers each session that has had ringback on here, with the folder it started
-// in. On the phone's request it opens a Ghostty window in such a folder and types Claude Code's
+// The agent remembers each session that has run here with the mod, ringback on or off, with
+// the folder it started in. On the phone's request it opens a Ghostty window in such a folder and types Claude Code's
 // command into your shell there: a new session, or one of them resumed, with ringback on. The
 // phone names a folder by an ID made here and a session by its ID, never a path or a command.
 

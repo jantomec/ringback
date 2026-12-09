@@ -73,6 +73,8 @@ struct SessionsView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
             }
+            // The tabs and the hold switch float over the end of the list.
+            .contentMargins(.bottom, BottomBar.clearance, for: .scrollContent)
             .background(Color(.systemGroupedBackground))
             .overlay {
                 if state.contacts.isEmpty && state.starting.isEmpty && state.offSessions.isEmpty {
