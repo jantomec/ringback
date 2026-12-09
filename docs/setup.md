@@ -466,7 +466,8 @@ These need uv (`brew install uv`); they run in the tools' Python environment
 
 Everything above runs on a private network, such as Nebula. The hub has what it would need on
 an address the internet reaches, with no VPN, but none of it has been tried on one yet (Status
-in `design.md`), and the portal still signs in with a password and a passcode, not a passkey.
+in `design.md`). With HTTPS by a name, the portal also signs in with passkeys (Setup,
+Passkeys), and the password and passcode stay.
 What it would take:
 - **A machine the internet reaches,** always on: a small server, or a machine of yours with a
   port forward. On Linux, build and install the hub as step 2 says. As a user's service it

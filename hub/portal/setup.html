@@ -8,6 +8,7 @@
   <li><a href="#mac"{{if .Mac.Done}} class="done"{{end}}><svg class="ic" aria-hidden="true"><use href="#{{if .Mac.Done}}b-done{{else}}m-mac{{end}}"/></svg>Mac{{if .Mac.Done}}<span class="visually-hidden">: set up</span>{{end}}</a></li>
   <li><a href="#phone"{{if .Phone.Done}} class="done"{{end}}><svg class="ic" aria-hidden="true"><use href="#{{if .Phone.Done}}b-done{{else}}m-phone{{end}}"/></svg>Phone{{if .Phone.Done}}<span class="visually-hidden">: set up</span>{{end}}</a></li>
   <li><a href="#push"{{if .Push.Done}} class="done"{{end}}><svg class="ic" aria-hidden="true"><use href="#{{if .Push.Done}}b-done{{else}}m-push{{end}}"/></svg>Apple push{{if .Push.Done}}<span class="visually-hidden">: set up</span>{{end}}</a></li>
+  <li><a href="#passkeys"{{if .Passkeys}} class="done"{{end}}><svg class="ic" aria-hidden="true"><use href="#{{if .Passkeys}}b-done{{else}}m-key{{end}}"/></svg>Passkeys{{if .Passkeys}}<span class="visually-hidden">: set up</span>{{end}}</a></li>
 </ul>
 
 <section id="node">
@@ -94,6 +95,37 @@ bundle_id = "com.example.ringback"
 key_id = "XYZ9876543"
 key_file = "~/.config/ringback/AuthKey_XYZ9876543.p8"</pre>
     <p class="foot">Builds installed from Xcode get their pushes from Apple's sandbox, so that's the key you need. TestFlight and App Store builds need <code>[apns.production]</code>.</p>
+  </div>
+</section>
+
+<section id="passkeys">
+  <div class="section-head">
+    <span class="lead" aria-hidden="true"><svg class="ic"><use href="#m-key"/></svg></span>
+    <div><h2>Passkeys</h2><p>Sign in to this portal with Face ID or Touch ID instead of your password and a passcode, which still work. A passkey is kept in your iCloud Keychain, so one added on the iPhone works on the Mac too.</p></div>
+  </div>
+  <div class="group">
+  {{- if .PasskeyWhy}}
+    <div class="row empty">{{.PasskeyWhy}}</div>
+  {{- else}}
+    {{- range .Passkeys}}
+    <div class="row">
+      <div class="body">
+        <div class="title">{{.Name}}</div>
+        <div class="sub quiet">Added {{.Created}}{{if .Used}}, last used {{.Used}}{{else}}, not used yet{{end}}</div>
+      </div>
+      <form method="post" action="/portal/passkeys/remove" data-confirm="Remove this passkey? It won't sign in to the portal again; delete it in Passwords too.">
+        <input type="hidden" name="csrf" value="{{$.CSRF}}">
+        <input type="hidden" name="id" value="{{.ID}}">
+        <button type="submit" class="btn quiet">Remove</button>
+      </form>
+    </div>
+    {{- end}}
+    <div class="row">
+      <div class="body"><div class="title">{{if .Passkeys}}Add another passkey{{else}}Add a passkey{{end}}</div>
+        <p class="error" data-passkey-status hidden></p></div>
+      <button type="button" class="btn" data-passkey-add data-csrf="{{$.CSRF}}">Add</button>
+    </div>
+  {{- end}}
   </div>
 </section>
 

@@ -101,3 +101,71 @@
     }
   });
 })();
+
+// Passkeys (portal_passkeys.go): signing in with one from the sign-in page, and adding one on
+// the Setup page, through navigator.credentials. The hub's challenges and IDs travel as
+// base64url, which navigator.credentials takes and gives as bytes.
+(() => {
+  const toB64 = (buffer) =>
+    btoa(String.fromCharCode(...new Uint8Array(buffer))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const fromB64 = (text) =>
+    Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((text.length + 3) % 4)), (c) => c.charCodeAt(0));
+  const post = async (path, fields) => {
+    const response = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams(fields),
+      credentials: "same-origin",
+    });
+    let answer = {};
+    try { answer = await response.json(); } catch (_) { /* a page, not JSON */ }
+    if (!response.ok) throw new Error(answer.error || `The hub answered ${response.status}.`);
+    return answer;
+  };
+  const say = (button, text) => {
+    const status = button.closest("form, .row, .card")?.querySelector("[data-passkey-status]");
+    if (status) { status.textContent = text; status.hidden = !text; }
+  };
+  const device = () => /iPhone/.test(navigator.userAgent) ? "iPhone"
+    : /iPad/.test(navigator.userAgent) ? "iPad" : /Mac/.test(navigator.userAgent) ? "Mac" : "Browser";
+
+  document.addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-passkey-signin], [data-passkey-add]");
+    if (!button) return;
+    event.preventDefault();
+    if (!window.PublicKeyCredential) { say(button, "This browser can't use passkeys."); return; }
+    button.disabled = true;
+    say(button, "");
+    const csrf = button.dataset.csrf;
+    try {
+      if (button.hasAttribute("data-passkey-signin")) {
+        const options = (await post("/portal/passkey/options", { csrf })).publicKey;
+        options.challenge = fromB64(options.challenge);
+        const credential = await navigator.credentials.get({ publicKey: options });
+        const done = await post("/portal/passkey/signin", {
+          csrf, next: button.dataset.next || "", id: credential.id,
+          clientDataJSON: toB64(credential.response.clientDataJSON),
+          authenticatorData: toB64(credential.response.authenticatorData),
+          signature: toB64(credential.response.signature),
+        });
+        location.assign(done.next || "/portal/");
+      } else {
+        const options = (await post("/portal/passkeys/options", { csrf })).publicKey;
+        options.challenge = fromB64(options.challenge);
+        options.user.id = fromB64(options.user.id);
+        options.excludeCredentials = (options.excludeCredentials || []).map((c) => ({ ...c, id: fromB64(c.id) }));
+        const credential = await navigator.credentials.create({ publicKey: options });
+        await post("/portal/passkeys/add", {
+          csrf, id: credential.id, name: device(),
+          clientDataJSON: toB64(credential.response.clientDataJSON),
+          attestationObject: toB64(credential.response.attestationObject),
+        });
+        location.reload();
+      }
+    } catch (error) {
+      say(button, error.name === "NotAllowedError" ? "Cancelled, or not allowed." : error.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
+})();

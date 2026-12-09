@@ -326,6 +326,9 @@ type portalSession struct {
 	csrf          string
 	used, until   time.Time
 	next          string // a pending login's: the portal page to go to once signed in
+	// A passkey being added (portal_passkeys.go): its challenge, until when.
+	passkeyChallenge []byte
+	passkeyUntil     time.Time
 }
 
 type loginFailures struct {

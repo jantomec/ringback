@@ -63,6 +63,7 @@ type page struct {
 	Data                                    any
 	Next                                    string       // the login's: the portal page to go to once signed in
 	Open                                    template.URL // a link the page opens at once (pairing's)
+	Passkey                                 bool         // the login's: a passkey can sign in
 }
 
 const refreshEvery = 5
@@ -100,6 +101,12 @@ func portal(w http.ResponseWriter, r *http.Request) {
 		return
 	case "/portal/code":
 		codePage(w, r, a)
+		return
+	case "/portal/passkey/options":
+		passkeySignInOptions(w, r, a)
+		return
+	case "/portal/passkey/signin":
+		passkeySignIn(w, r, a)
 		return
 	}
 	s := signedIn(r, a)
@@ -157,6 +164,12 @@ func portal(w http.ResponseWriter, r *http.Request) {
 				back = "/portal/calls"
 			}
 			http.Redirect(w, r, back, http.StatusSeeOther)
+		case "/portal/passkeys/options":
+			passkeyAddOptions(w, s, a)
+		case "/portal/passkeys/add":
+			passkeyAdd(w, r, s, a)
+		case "/portal/passkeys/remove":
+			passkeyRemove(w, r, a)
 		case "/portal/ringback":
 			ringbackForm(w, r, s, base)
 		case "/portal/start":
@@ -210,7 +223,9 @@ func portal(w http.ResponseWriter, r *http.Request) {
 		base.Title, base.Page, base.Refresh, base.Data = "Log", "log", refreshEvery, logData()
 		render(w, http.StatusOK, "log", base)
 	case "/portal/setup":
-		base.Title, base.Page, base.Data = "Setup", "setup", setupData()
+		setup := setupData()
+		setup.Passkeys, setup.PasskeyWhy = passkeysData(a)
+		base.Title, base.Page, base.Data = "Setup", "setup", setup
 		render(w, http.StatusOK, "setup", base)
 	case "/portal/pair":
 		base.Title, base.Page, base.Data = "Pair this phone", "setup", pairView{}
@@ -294,7 +309,7 @@ func loginPage(w http.ResponseWriter, r *http.Request, a *portalAccount) {
 		http.Redirect(w, r, orDefault(next, "/portal/"), http.StatusSeeOther)
 		return
 	}
-	p := page{Title: "Sign in", Data: "", Next: next}
+	p := page{Title: "Sign in", Data: "", Next: next, Passkey: hasPasskeys(a)}
 	switch r.Method {
 	case http.MethodGet, http.MethodHead:
 		p.CSRF = formToken(w, r)
@@ -705,6 +720,9 @@ type setupView struct {
 	Config, SpeechToken, AgentToken, PushProblem string
 	SpeechSet, AgentSet                          bool
 	Node, Mac, Phone, Push                       setupPart
+	// The portal's passkeys, or why there can be none (portal_passkeys.go).
+	Passkeys   []passkeyView
+	PasskeyWhy string
 }
 
 // privateHub says whether the phone reaches the hub on a private network, such as over Nebula:

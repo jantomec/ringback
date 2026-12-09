@@ -1046,6 +1046,17 @@ The private network is the outer wall: anything on it can reach the hub. Inside 
   32-byte ID in a cookie (`HttpOnly`, `SameSite=Strict`, `Path=/portal`), kept in memory by its
   hash and ended after 12 h unused; every form carries a CSRF token; five failed sign-ins from
   an address shut it out for a minute. The pages allow no outside scripts or framing.
+- **Passkeys** sign in to the portal instead of the password and a passcode, which stay. They
+  need the hub on HTTPS by a name (`url` and `[tls]`), whose host is their relying party, so a
+  passkey made for it works nowhere else; you add one on the Setup page, signed in, and the
+  sign-in page then offers it. The checks are the hub's own (`hub/webauthn.go`, W3C Web
+  Authentication Level 3, §7.1 and §7.2), with Go's crypto rather than a library: the client
+  data's type, challenge (one use,
+  5 min) and exact origin; the RP ID's hash; user presence and verification (Face ID, Touch
+  ID or the device's code) both required; ES256 or EdDSA keys; the signature; and a counter,
+  when the passkey keeps one, that must move on. The attestation isn't checked: the hub asks
+  for none. A passkey that fails counts as a failed sign-in. They're kept in `passkeys.json`
+  with their account: a new account forgets them.
 - **In transit.** The VPN encrypts everything between the parts. Inside it, the call's audio
   is encrypted anyway (SRTP), while HTTP and the links' WebSockets are not, unless the hub
   serves TLS (`[tls]`, TLS 1.2 or later): then the agent and the speech node check its
@@ -1542,10 +1553,12 @@ host unable to read their calls.
   domain name; the phone, the Macs and the speech nodes paired with the hub (a one-time code
   from the portal) instead of trusting the network; the call's audio on the public address
   (its UDP ports open); then passkeys for the portal. Ready: the phone's pairing (tried on the
-  phone); HTTPS and WSS (`[tls]`), the Macs' and speech nodes' pairing, the call's audio on the
-  public address, and a limit on refused requests (checked offline; `docs/setup.md`, "A public
-  hub"), the app's audio for a hub on a public address, and the hub on Linux. Left:
-  passkeys, and trying it on a server.
+  phone); HTTPS and WSS by a name (`[tls]`, in use over Nebula since 2026-12-09: the agent and
+  the speech node link by it), the Macs' and speech nodes' pairing, the call's audio on the
+  public address, a limit on refused requests, and passkeys for the portal (checked offline;
+  `docs/setup.md`, "A public hub"), the app's audio for a hub on a public address, and the hub
+  on Linux. Left: trying passkeys and HTTPS from the phone, and the hub on an address the
+  internet reaches.
 - [ ] **A hosted hub for several users.** Someone runs the hub, and each user has their own
   account and sees only their own phones, Macs, sessions and calls: a call rings only its
   user's phones, the portal shows each user only theirs, and each Mac's agent links as its
