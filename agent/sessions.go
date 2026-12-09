@@ -649,6 +649,11 @@ type Calls struct {
 
 	// Every session that has had ringback on here, to start again from the phone (projects.go).
 	projects *projects
+	// Sessions running with ringback off, as their mods check in (switch.go), and which the
+	// phone asked to switch it on in; and which sessions' mods take the switch from the phone.
+	present  map[string]presence
+	switchOn map[string]bool
+	switches map[string]bool
 
 	asking  sync.Mutex
 	awake   *exec.Cmd
@@ -666,6 +671,7 @@ func newCalls(hub placer, log func(string), state string) *Calls {
 		since: map[string]float64{}, named: map[string][2]string{}, changed: make(chan struct{}, 1), started: time.Now(),
 		owed: map[string]time.Time{}, deliveries: map[string][]*delivery{}, turning: map[string]turning{},
 		projects: newProjects(projectsFile(state), log),
+		present:  map[string]presence{}, switchOn: map[string]bool{}, switches: map[string]bool{},
 	}
 }
 
@@ -1297,12 +1303,13 @@ func (c *Calls) publish(ctx context.Context, resend <-chan struct{}) {
 	for {
 		c.mu.Lock()
 		listed := c.contacts()
+		off := c.offList()
 		c.mu.Unlock()
-		data, _ := json.Marshal(listed)
+		data, _ := json.Marshal([]any{listed, off})
 		now := time.Now()
 		if (string(data) != sent && !now.Before(again)) || now.Sub(tried) >= publishEvery {
 			tried = now
-			if err := c.hub.send(map[string]any{"type": "sessions", "sessions": listed}); err != nil {
+			if err := c.hub.send(map[string]any{"type": "sessions", "sessions": listed, "off": off}); err != nil {
 				again = now.Add(changedRetry)
 				// Unlinked, the link says so itself, and they go when it's back.
 				if !errors.Is(err, errNotLinked) {
@@ -1377,19 +1384,6 @@ func (c *Calls) toClaudeApp(id string) string {
 
 // listening says whether a session's mod collected what waits for it within listeningFor:
 // ringback is on in it, and it hasn't ended.
-// listeningNow is the sessions that listen now.
-func (c *Calls) listeningNow() map[string]bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	now := map[string]bool{}
-	for _, session := range c.seen.keys {
-		if c.listening(session) {
-			now[session] = true
-		}
-	}
-	return now
-}
-
 // projectsFile keeps the sessions you can start from the phone, beside the state file.
 func projectsFile(state string) string {
 	if state == "" {

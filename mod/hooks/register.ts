@@ -133,6 +133,9 @@ const RETRY_MS = 30_000
 const RETRY_FOR_MS = 30 * 60_000
 // While the agent can't be reached, what the session asks you is asked again this often.
 const REACH_MS = 5000
+// While ringback is off, the session tells the agent it runs this often, so the phone can
+// switch ringback on in it ("Starting a session from the phone" in docs/design.md).
+const PRESENT_MS = 5000
 
 let isOn = false
 // The session is writing its briefing, in a turn this mod started.
@@ -141,6 +144,10 @@ let isCalling = false
 // Collects, once a second, what the voice passed on for this session.
 let collecting: { cancel(): void } | undefined
 let isCollecting = false
+// Says, every PRESENT_MS while ringback is off, that the session runs: only in a session with a
+// person at the prompt, not a `-p` run such as the voice's own model.
+let presence: { cancel(): void } | undefined
+let isInteractive = false
 // A turn of the main loop is running: calls' outcomes wait for it to end.
 let isTurning = false
 // Calls' outcomes from the agent, to add to the conversation between turns.
@@ -155,6 +162,9 @@ let retry: { body: object; timer: { cancel(): void } } | undefined
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
+    isInteractive = e.isInteractive
+    presence?.cancel()
+    presence = isInteractive ? $.clock.every(PRESENT_MS, () => checkIn($)) : undefined
     await $.command.register({
       name: 'ringback',
       description: 'Call my phone when this session finishes; run again to stop',
@@ -376,6 +386,22 @@ async function send($: EngineInterface, what: { path?: string; text?: string; ca
   return { result: "It's on the developer's iPhone: a notification from this session, which opens it." }
 }
 
+// While ringback is off: tells the agent the session runs, with its project and folder, and
+// switches ringback on if you asked for that from the phone.
+async function checkIn($: EngineInterface): Promise<void> {
+  if (isOn) return
+  try {
+    const root = await $.session.root()
+    const where = `project=${encodeURIComponent(projectOf(root))}&cwd=${encodeURIComponent(root)}`
+    const response = await voice($, `/sessions/${await $.session.id()}/presence?${where}`)
+    if (!response.ok || JSON.parse(response.text).ringback !== 'on' || isOn) return
+    await switchTo($, true)
+    $.ui.log('Ringback is on: you switched it on from your phone. This session calls your phone when it finishes.')
+  } catch {
+    // The agent isn't running; nobody can ask.
+  }
+}
+
 // A finished turn: news for the call you're on, or else a briefing for a new call.
 async function finished($: EngineInterface, answer: string): Promise<void> {
   try {
@@ -399,12 +425,19 @@ async function collect($: EngineInterface): Promise<void> {
   try {
     const root = await $.session.root()
     // Whether a turn runs, so the voice can say whether the session is working (check_session).
-    const where = `project=${encodeURIComponent(projectOf(root))}&cwd=${encodeURIComponent(root)}&turning=${isTurning ? 1 : 0}`
+    // `switches`: this mod takes ringback on and off from the phone (checkIn, the `ringback` kind).
+    const where = `project=${encodeURIComponent(projectOf(root))}&cwd=${encodeURIComponent(root)}&turning=${isTurning ? 1 : 0}&switches=1`
     const response = await voice($, `/sessions/${await $.session.id()}/messages?${where}`)
     if (!response.ok) return
     for (const m of JSON.parse(response.text).messages as { kind?: string; text: string; transcript?: string }[]) {
       if (m.kind === 'outcome') outcomes.push(m.text)
-      else void $.prompt.submit({ text: fromCall(m.text, m.transcript) })
+      else if (m.kind === 'ringback') {
+        // You switched it off from the phone; the session goes on.
+        if (m.text === 'off' && isOn) {
+          await switchTo($, false)
+          $.ui.log('Ringback is off: you switched it off from your phone.')
+        }
+      } else void $.prompt.submit({ text: fromCall(m.text, m.transcript) })
     }
   } catch {
     // The agent isn't running; nothing can be waiting.

@@ -646,9 +646,31 @@ into your shell there, with ringback on. The session shows in Sessions within se
 call it like any other.
 
 - **What the agent remembers.** Each session that listens: its folder, its title and when it
-  last listened (`projects.json` beside the agent's state). The first time, it takes what the
-  mod remembers: the sessions that had ringback on in the last 30 days, each with the folder
-  its transcript names. A folder that's gone isn't offered.
+  last listened (`projects.json` beside the agent's state). At its start it adds the sessions
+  of the calls it remembers (it keeps them a day), and the first time, what the mod remembers:
+  the sessions that have ringback on, each with the folder its transcript names (a session
+  forgets itself in the mod when you switch ringback off, so this is the smaller source). A
+  folder that's gone isn't offered.
+- **Sessions running with ringback off.** While ringback is off, a session's mod checks in
+  with the agent every 5 s, only in a session with a person at the prompt, not a `-p` run such
+  as the voice's own model. So the agent knows every session running on its Mac, and the
+  answer to a check-in switches ringback on when the phone asks. Off goes to a session that
+  listens as a message it collects within a second; only to a mod that says it takes it, as
+  one from before would take it for something the voice passed on. Sessions reload the mod by
+  themselves when its files change.
+- **Sessions.** The sessions you can call are its cards, under Ringback On; those running with
+  ringback off are listed below them, under Ringback Off, each with Turn On. A card's menu
+  (hidden during a call) and its details' Ringback switch turn ringback off; only when a call
+  or a question of the session's waits does it ask first, since that call won't ring. Until
+  the Mac has done it, the card says "Turning off ringback…" (or the row "Turning on…"); a
+  refusal, or nothing done in 12 s, stays on the card with Try Again and a ✕, and plays the
+  error haptic. Turning on plays the success haptic, as a started session does once it
+  listens. Researched before building (best practices from Apple's guidelines, Home, Find My,
+  the Claude app): one list of what runs, the state shown in place, no confirmation for what
+  the phone can undo, and failures on the item, not in an alert.
+- **"Connect to it instead".** A project's page in the sheet lists its running sessions first:
+  one with ringback off has Turn On, rather than a second copy; resuming a running session
+  switches ringback on in it.
 - **The sheet.** Projects, the most recently used first, with the Mac's name when there are
   several. A project's page has New Session, and its past sessions that aren't running, to
   resume: at most 8, the most recent first. A session runs if it listens, or if
@@ -1464,9 +1486,12 @@ how things look):
 - starting a session from the phone (Starting a session from the phone): the agent's
   remembering, listing and starting, and its refusals (its tests, with a stand-in window), the
   hub passing the phone's requests to an agent (`TestStartingSessions`), `/ringback on` and
-  `off` (the mod's tests), and Ghostty's AppleScript run from a terminal; not yet from the
-  agent's service or the phone, and the sheet and card not yet seen (`tools/app-screens`
-  can't run on this Mac's simulator now);
+  `off` (the mod's tests), and Ghostty's AppleScript run from a terminal; switching ringback
+  on and off: the mod's check-ins and its taking off (the mod's tests), the agent's switch
+  and lists (`TestSwitchingRingbackFromThePhone`), the hub passing them on and listing
+  sessions with ringback off (`TestStartingSessions`); not yet from the agent's service or the
+  phone, and the screens not yet seen (`tools/app-screens` can't run on this Mac's simulator
+  now);
 - calling a session by Siri (Calling a session by Siri): matching the names (`tools/siri-names`,
   19 of 19), and the app with its Siri extension signed and installed on the phone; not yet
   tried on the phone.
@@ -1611,4 +1636,6 @@ host unable to read their calls.
   the phone and in the car.
 - [ ] **Starting a session from the phone** (Starting a session from the phone): the + on
   Sessions opens a Ghostty window on a Mac, with a new session in a project where ringback has
-  been on, or a past session resumed, with ringback on. Built; left: trying it from the phone.
+  been on, or a past session resumed, with ringback on; Sessions lists the sessions running
+  with ringback off, and switches ringback on and off in them. Built; left: trying it from the
+  phone.

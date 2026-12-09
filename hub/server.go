@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -534,5 +535,40 @@ func contacts(body map[string]any) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"contacts": list}, nil
+	return map[string]any{"contacts": list, "off": listOff()}, nil
+}
+
+// The sessions running with ringback off on each linked Mac, as its agent last said ("off" with
+// its sessions), for the Ringback Off section of the app's Sessions tab: kept in memory only,
+// and dropped with the agent's link.
+var offSessions = map[*link][]map[string]string{}
+
+func keepOff(l *link, given []any) {
+	off := []map[string]string{}
+	for _, item := range given {
+		session, _ := item.(map[string]any)
+		id, project := str(session, "session_id"), str(session, "project")
+		if n := utf8.RuneCountInString(id); n < 1 || n > 128 || project == "" {
+			continue
+		}
+		off = append(off, map[string]string{"session_id": id, "project": project, "mac": l.name})
+	}
+	registryMu.Lock()
+	offSessions[l] = off
+	registryMu.Unlock()
+}
+
+func listOff() []map[string]string {
+	registryMu.Lock()
+	defer registryMu.Unlock()
+	listed := []map[string]string{}
+	for l, off := range offSessions {
+		if _, linked := agents[l]; linked {
+			listed = append(listed, off...)
+		}
+	}
+	sort.Slice(listed, func(i, j int) bool {
+		return strings.ToLower(listed[i]["project"])+listed[i]["session_id"] < strings.ToLower(listed[j]["project"])+listed[j]["session_id"]
+	})
+	return listed
 }

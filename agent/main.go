@@ -111,6 +111,7 @@ func serve(options map[string]string) {
 		fail(err.Error())
 	}
 	calls.restore()
+	calls.learnProjects()
 	// The sessions that listen, for the app's Sessions tab.
 	go calls.publish(ctx, resend)
 	go a.keepTellingModels(ctx)

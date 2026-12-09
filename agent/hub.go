@@ -401,13 +401,19 @@ func (a *agent) handle(m map[string]any) {
 	case "projects":
 		// The phone's list of what it can start here (projects.go). Asking Claude Code what
 		// runs takes a moment, and the link reads on meanwhile.
-		go a.hub.answerWith(m, map[string]any{"projects": a.calls.projects.list(a.calls.listeningNow())})
+		go a.hub.answerWith(m, map[string]any{"projects": a.calls.projects.list(a.calls.running())})
+	case "ringback":
+		// The phone switches ringback on or off in a running session (switch.go).
+		session, _ := m["session_id"].(string)
+		on, _ := m["on"].(bool)
+		status, why := a.calls.switchRingback(session, on)
+		a.hub.answer(m, status, why)
 	case "start":
 		// The phone starts a session here: a Ghostty window opens, which can take seconds.
 		go func() {
 			project, _ := m["project_id"].(string)
 			session, _ := m["session_id"].(string)
-			started, status, why := a.calls.projects.start(project, session, a.calls.listeningNow())
+			started, status, why := a.calls.start(project, session)
 			if status != 0 {
 				a.hub.answer(m, status, why)
 				return

@@ -59,6 +59,56 @@ func projectsList(w http.ResponseWriter, r *http.Request) {
 	phoneJSON(w, http.StatusOK, map[string]any{"macs": macs})
 }
 
+// switchRingback: {"token", "key", "mac", "session_id", "on"} has that Mac switch ringback on
+// or off in a running session: off, it stops calling and being called, and goes on running.
+// Answers {"ok": true} once the agent has it (the session takes it within 1 s, or 5 s
+// switching on), or its refusal: 404 it isn't running, 409 its mod can't take it.
+func switchRingback(w http.ResponseWriter, r *http.Request) {
+	body, valid := readBody(r)
+	mac, session := str(body, "mac"), str(body, "session_id")
+	on, isBool := body["on"].(bool)
+	if !valid || mac == "" || session == "" || !isBool {
+		phoneJSON(w, http.StatusBadRequest, map[string]any{"error": "needs mac, session_id and on"})
+		return
+	}
+	agent, refusal := pairedAgent(body, mac)
+	if agent == nil {
+		phoneJSON(w, int(number(refusal["status"])), map[string]any{"error": str(refusal, "error")})
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	answer, err := agent.request(ctx, map[string]any{"type": "ringback", "session_id": session, "on": on})
+	if err != nil {
+		phoneJSON(w, http.StatusGatewayTimeout, map[string]any{"error": "the Mac didn't answer"})
+		return
+	}
+	if answer["ok"] != true {
+		refused(w, answer)
+		return
+	}
+	phoneJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+// pairedAgent is the linked agent of the Mac named, for a paired phone's request; or nil and
+// why not, with its HTTP status.
+func pairedAgent(body map[string]any, mac string) (*link, map[string]any) {
+	stateMu.Lock()
+	_, _, err := pairedPhone(body)
+	stateMu.Unlock()
+	if err != nil {
+		return nil, map[string]any{"status": float64(http.StatusUnauthorized), "error": "not paired"}
+	}
+	registryMu.Lock()
+	defer registryMu.Unlock()
+	for a := range agents {
+		if a.name == mac {
+			return a, nil
+		}
+	}
+	return nil, map[string]any{"status": float64(http.StatusNotFound), "error": "the Mac isn't linked"}
+}
+
 // startSession: {"token", "key", "mac", "project_id", "session_id"?} has that Mac's agent
 // open a Ghostty window in the project's folder, resuming the session if one's named.
 // Answers {"ok": true, "session_id"}, the session's ID, or the agent's refusal: 404 unknown
@@ -70,23 +120,9 @@ func startSession(w http.ResponseWriter, r *http.Request) {
 		phoneJSON(w, http.StatusBadRequest, map[string]any{"error": "needs mac and project_id"})
 		return
 	}
-	stateMu.Lock()
-	_, _, err := pairedPhone(body)
-	stateMu.Unlock()
-	if err != nil {
-		phoneJSON(w, http.StatusUnauthorized, map[string]any{"error": "not paired"})
-		return
-	}
-	registryMu.Lock()
-	var agent *link
-	for a := range agents {
-		if a.name == mac {
-			agent = a
-		}
-	}
-	registryMu.Unlock()
+	agent, refusal := pairedAgent(body, mac)
 	if agent == nil {
-		phoneJSON(w, http.StatusNotFound, map[string]any{"error": "the Mac isn't linked"})
+		phoneJSON(w, int(number(refusal["status"])), map[string]any{"error": str(refusal, "error")})
 		return
 	}
 	message := map[string]any{"type": "start", "project_id": project}

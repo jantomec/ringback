@@ -104,6 +104,50 @@ func (p *projects) remember(session, folder, title string) {
 	}
 }
 
+// learn notes a session the agent knows from a call, unless it knows the session already.
+func (p *projects) learn(session, folder string, at time.Time) bool {
+	if folder == "" || !sessionIDPattern.MatchString(session) {
+		return false
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if _, known := p.sessions[session]; known {
+		return false
+	}
+	title := ""
+	if path := transcriptOf(session); path != "" {
+		if info, err := os.Stat(path); err == nil {
+			title, _ = readTitle(path, info.Size())
+		}
+	}
+	p.sessions[session] = &pastSession{Folder: folder, Title: title, Seen: at}
+	return true
+}
+
+// learnProjects adds the sessions of the calls the agent remembers, its own and those it
+// keeps a day for calling back, to what the phone can start: at its start, as it restores
+// them.
+func (c *Calls) learnProjects() {
+	c.mu.Lock()
+	calls := c.calls.list()
+	for _, past := range c.past.list() {
+		calls = append(calls, past.call)
+	}
+	c.mu.Unlock()
+	learned := 0
+	for _, call := range calls {
+		if c.projects.learn(call.Session, call.Cwd, time.Unix(int64(call.At), 0)) {
+			learned++
+		}
+	}
+	if learned > 0 {
+		c.projects.mu.Lock()
+		c.projects.save()
+		c.projects.mu.Unlock()
+		c.log(fmt.Sprintf("learned %d sessions from the calls it remembers, to start from the phone", learned))
+	}
+}
+
 func (p *projects) save() {
 	p.saved = time.Now()
 	if p.path == "" {
@@ -122,12 +166,30 @@ func folderID(folder string) string {
 }
 
 // list is what the phone offers: each folder that's still there, the most recently used
-// first, with its sessions, and whether each runs now (listening is the agent's own view).
-func (p *projects) list(listening map[string]bool) []map[string]any {
+// first, with its sessions: those that had ringback on, and those running now (live, the
+// agent's own view), each with whether it runs and whether ringback is on in it.
+func (p *projects) list(live map[string]liveSession) []map[string]any {
 	active := p.active()
 	p.mu.Lock()
-	byFolder := map[string][]string{}
+	sessions := map[string]*pastSession{}
 	for id, s := range p.sessions {
+		sessions[id] = s
+	}
+	now := time.Now()
+	for id, s := range live {
+		if known, ok := sessions[id]; ok {
+			copied := *known
+			copied.Seen = now
+			if s.title != "" {
+				copied.Title = s.title
+			}
+			sessions[id] = &copied
+		} else {
+			sessions[id] = &pastSession{Folder: s.folder, Title: s.title, Seen: now}
+		}
+	}
+	byFolder := map[string][]string{}
+	for id, s := range sessions {
 		byFolder[s.Folder] = append(byFolder[s.Folder], id)
 	}
 	type project struct {
@@ -139,21 +201,30 @@ func (p *projects) list(listening map[string]bool) []map[string]any {
 		if info, err := os.Stat(folder); err != nil || !info.IsDir() {
 			continue
 		}
-		sort.Slice(ids, func(i, j int) bool { return p.sessions[ids[i]].Seen.After(p.sessions[ids[j]].Seen) })
+		// Running ones first, then the most recent.
+		sort.Slice(ids, func(i, j int) bool {
+			_, a := live[ids[i]]
+			_, b := live[ids[j]]
+			if a != b {
+				return a
+			}
+			return sessions[ids[i]].Seen.After(sessions[ids[j]].Seen)
+		})
 		if len(ids) > pastPerProject {
 			ids = ids[:pastPerProject]
 		}
-		sessions := []map[string]any{}
+		listed := []map[string]any{}
 		for _, id := range ids {
-			s := p.sessions[id]
-			sessions = append(sessions, map[string]any{
+			s := sessions[id]
+			running, isLive := live[id]
+			listed = append(listed, map[string]any{
 				"session_id": id, "title": s.Title, "seen": s.Seen.UTC().Format(time.RFC3339),
-				"running": listening[id] || active[id],
+				"running": isLive || active[id], "ringback": isLive && running.ringback,
 			})
 		}
 		found = append(found, project{map[string]any{
-			"id": folderID(folder), "project": filepath.Base(folder), "sessions": sessions,
-		}, p.sessions[ids[0]].Seen})
+			"id": folderID(folder), "project": filepath.Base(folder), "sessions": listed,
+		}, sessions[ids[0]].Seen})
 	}
 	p.mu.Unlock()
 	sort.Slice(found, func(i, j int) bool { return found[i].seen.After(found[j].seen) })
@@ -166,14 +237,20 @@ func (p *projects) list(listening map[string]bool) []map[string]any {
 
 // start opens a Ghostty window in the project's folder, with a new session, or resuming the
 // session named. Returns the session's ID, a new one's made here so the phone knows its card
-// when it comes; or the HTTP status and why for the phone.
-func (p *projects) start(projectID, session string, listening map[string]bool) (string, int, string) {
+// when it comes; or the HTTP status and why for the phone. A session that runs already isn't
+// started again (Calls.start switches ringback on in it instead).
+func (p *projects) start(projectID, session string, live map[string]liveSession) (string, int, string) {
 	p.mu.Lock()
 	folder := ""
 	for _, s := range p.sessions {
 		if folderID(s.Folder) == projectID {
 			folder = s.Folder
 			break
+		}
+	}
+	for _, s := range live {
+		if folder == "" && folderID(s.folder) == projectID {
+			folder = s.folder
 		}
 	}
 	past := p.sessions[session]
@@ -195,7 +272,7 @@ func (p *projects) start(projectID, session string, listening map[string]bool) (
 		if past == nil || past.Folder != folder || !sessionIDPattern.MatchString(session) {
 			return "", 404, "unknown session"
 		}
-		if listening[session] || p.active()[session] {
+		if _, running := live[session]; running || p.active()[session] {
 			return "", 409, "it's already running"
 		}
 		typed = `claude --resume ` + session + ` "/ringback on"`

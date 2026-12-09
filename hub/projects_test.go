@@ -102,6 +102,40 @@ func TestStartingSessions(t *testing.T) {
 		t.Errorf("a refusal: %d %v", status, answer)
 	}
 	resumed := agent.waitFor("start", func(m map[string]any) bool { return m["session_id"] != nil }, time.Second)
+
+	// Switching ringback in a running session goes to its Mac as asked.
+	agent.mu.Lock()
+	agent.replies["ringback"] = map[string]any{"ok": true}
+	agent.mu.Unlock()
+	off := map[string]any{"token": "start-token", "key": key, "mac": "render-mac", "session_id": "11111111-1111-4111-8111-111111111111", "on": false}
+	if status, answer := postPhone(server, "/ringback", off); status != 200 {
+		t.Errorf("off: %d %v", status, answer)
+	}
+	switched := agent.waitFor("ringback", nil, time.Second)
+	if switched["on"] != false || switched["session_id"] != "11111111-1111-4111-8111-111111111111" {
+		t.Errorf("the agent was asked: %v", switched)
+	}
+	if status, _ := postPhone(server, "/ringback", map[string]any{"token": "start-token", "key": key, "mac": "render-mac", "session_id": "x"}); status != 400 {
+		t.Errorf("without on: %d", status)
+	}
+
+	// The sessions running with ringback off reach the Sessions tab, each with its Mac.
+	agent.write(map[string]any{"type": "sessions", "sessions": []any{}, "off": []any{
+		map[string]any{"session_id": "33333333-3333-4333-8333-333333333333", "project": "blog · Fix the RSS feed"},
+	}})
+	var listed map[string]any
+	for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		stateMu.Lock()
+		listed, _ = contacts(paired)
+		stateMu.Unlock()
+		if off, _ := listed["off"].([]map[string]string); len(off) == 1 {
+			break
+		}
+	}
+	running, _ := listed["off"].([]map[string]string)
+	if len(running) != 1 || running[0]["mac"] != "render-mac" || running[0]["project"] != "blog · Fix the RSS feed" {
+		t.Fatalf("ringback off on the Sessions tab: %v", listed)
+	}
 	if resumed["session_id"] != "11111111-1111-4111-8111-111111111111" {
 		t.Errorf("resuming asked: %v", resumed)
 	}

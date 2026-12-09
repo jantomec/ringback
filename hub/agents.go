@@ -51,6 +51,7 @@ func agentOpened(l *link) {
 func agentClosed(l *link) {
 	registryMu.Lock()
 	delete(agents, l)
+	delete(offSessions, l)
 	for id, a := range placedBy {
 		if a == l {
 			delete(placedBy, id)
@@ -81,6 +82,8 @@ func fromAgent(l *link, message map[string]any) {
 	case "view_message", "view_ended":
 		fromAgentView(message)
 	case "sessions":
+		off, _ := message["off"].([]any)
+		keepOff(l, off)
 		given, _ := message["sessions"].([]any)
 		stateMu.Lock()
 		listed, err := keepSessions(agentKey(l), given)

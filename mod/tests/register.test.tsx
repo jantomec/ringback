@@ -31,6 +31,8 @@ type Voice = {
   settings?: object
   // What the agent answers a file to show: by default, it's on the one phone.
   shown?: { status: number; body: object }
+  // What it answers each check-in of a session with ringback off, in turn: by default `{}`.
+  presence?: object[]
 }
 
 // What the engine beneath the mod is asked, and what the tests answer it. `logs` are the dim
@@ -104,6 +106,7 @@ function engine(on: On, voice: Voice = {}) {
     })
     if (e.url.endsWith('/news')) return ok({ live: voice.live ?? false })
     if (new URL(e.url).pathname.endsWith('/messages')) return ok({ messages: voice.waiting?.splice(0) ?? [] })
+    if (new URL(e.url).pathname.endsWith('/presence')) return ok(voice.presence?.shift() ?? {})
     if (e.url.endsWith('/calls')) return ok(voice.placed ?? { ok: true }, voice.placedStatus)
     if (e.url.endsWith('/show')) {
       const shown = voice.shown ?? { status: 200, body: { ok: true, id: 's1', phones: ['shown s1 → iPhone: APNs 200'] } }
@@ -428,6 +431,57 @@ test('/ringback on and off set it rather than switch it', async ($, on) => {
   expect((await $.command.run({ command: 'ringback', args: 'off' })).text).toBe('Ringback is off.')
   expect((await $.command.run({ command: 'ringback', args: 'off' })).text).toBe('Ringback is off.')
   expect((await $.command.run({ command: 'ringback', args: '' })).text).toMatch(/^Ringback is on/)
+})
+
+test('off, the session checks in every 5 s, and the phone can switch ringback on', async ($, on) => {
+  const presence: object[] = [{}, { ringback: 'on' }]
+  const asked = engine(on, { presence })
+  const clock = mock.clock(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clock.advance(5000)
+  await settle()
+  const checks = () => asked.fetches.filter(f => new URL(f.url).pathname.endsWith('/presence'))
+  expect(checks().length).toBe(1)
+  expect(checks()[0].url).toContain('/sessions/session-1234/presence?project=demo&cwd=%2Fhome%2Fsomeone%2FProjects%2Fdemo')
+  expect(asked.logs.length).toBe(0)
+  await clock.advance(5000)
+  await settle()
+  expect(asked.logs.at(-1)).toMatch(/^Ringback is on: you switched it on from your phone/)
+  // On, it collects every second instead, and says it takes the switch from the phone.
+  await clock.advance(1000)
+  await settle()
+  const collects = asked.fetches.filter(f => new URL(f.url).pathname.endsWith('/messages'))
+  expect(collects.at(-1)?.url).toContain('switches=1')
+  await clock.advance(10_000)
+  await settle()
+  expect(checks().length).toBe(2)
+})
+
+test('a -p run, such as the voice\'s own model, never checks in', async ($, on) => {
+  const asked = engine(on)
+  const clock = mock.clock(on)
+  await $.session.start({ cwd: '/', surface: null, isInteractive: false })
+  await clock.advance(20_000)
+  await settle()
+  expect(asked.fetches.length).toBe(0)
+})
+
+test('the phone switches ringback off: the session goes on, with no prompt', async ($, on) => {
+  const waiting: object[] = []
+  const asked = engine(on, { waiting })
+  const clock = mock.clock(on)
+  await start($)
+  waiting.push({ kind: 'ringback', text: 'off' })
+  await clock.advance(1000)
+  await settle()
+  expect(asked.prompts.length).toBe(0)
+  expect(asked.logs.at(-1)).toBe('Ringback is off: you switched it off from your phone.')
+  // Off, it stops collecting and checks in instead.
+  const collected = asked.fetches.filter(f => new URL(f.url).pathname.endsWith('/messages')).length
+  await clock.advance(5000)
+  await settle()
+  expect(asked.fetches.filter(f => new URL(f.url).pathname.endsWith('/messages')).length).toBe(collected)
+  expect(asked.fetches.some(f => new URL(f.url).pathname.endsWith('/presence'))).toBe(true)
 })
 
 test('while on, the line under the prompt says so', async ($, on) => {

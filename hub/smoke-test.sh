@@ -271,15 +271,15 @@ serve_contacts
 check "contacts for a token that hasn't paired: 401" 401 "$(status -d '{"token": "ffff9999"}' "$url/contacts")"
 check "contacts without a token: 401" 401 "$(status -d '{}' "$url/contacts")"
 check "contacts without the key: 401" 401 "$(status -d "$no_key" "$url/contacts")"
-check "no contacts yet" '{"contacts":[]}' "$(body -d "$me_only" "$url/contacts")"
+check "no contacts yet" '{"contacts":[],"off":[]}' "$(body -d "$me_only" "$url/contacts")"
 check "a session without a project is refused" yes "$(status -d "$no_project" "$agent/sessions?agent=mac-a" > /dev/null; yes_if grep -qF 'agent mac-a: sessions refused: bad request' "$home/log")"
-check "nothing is listed for it" '{"contacts":[]}' "$(body -d "$me_only" "$url/contacts")"
+check "nothing is listed for it" '{"contacts":[],"off":[]}' "$(body -d "$me_only" "$url/contacts")"
 check "an agent says two sessions listen" 200 "$(status -d "$two" "$agent/sessions?agent=mac-a")"
 check "another agent, one" 200 "$(status -d "$one_b" "$agent/sessions?agent=mac-b")"
 check "all three are listed, by project, then since when" "sess0003 sess0002 sess0001" "$(contact_ids)"
 listed=$(body -d "$me_only" "$url/contacts")
-check "with project, latest subject and when, since when, and the hub's URL" yes "$(yes_if has_text "$listed" \
-    '{"briefed_at":"2026-10-30T10:30:00+01:00","project":"Alpha","session_id":"sess0002-aaaa","since":"2026-10-30T10:00:00+01:00","subject":"Parser fixed","voice":"http:')"
+check "with project, latest subject and when, its Mac, since when, and the hub's URL" yes "$(yes_if has_text "$listed" \
+    '{"briefed_at":"2026-10-30T10:30:00+01:00","mac":"mac-a","project":"Alpha","session_id":"sess0002-aaaa","since":"2026-10-30T10:00:00+01:00","subject":"Parser fixed","voice":"http:')"
 check "the first agent again, now with one: it replaces its two" 200 "$(status -d "$one_a" "$agent/sessions?agent=mac-a")"
 check "listed: that one and the other agent's" "sess0003 sess0002" "$(contact_ids)"
 kill $server

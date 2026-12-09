@@ -182,7 +182,7 @@ func reask(w http.ResponseWriter, r *http.Request) {
 // (projects.go), which ask the agents and can take longer than the others' 5 s.
 var phoneRoutes = map[string]http.HandlerFunc{
 	"/offer": offer, "/answered": answered, "/claude-app": claudeApp, "/reask": reask, "/cancel": cancelCall,
-	"/projects": projectsList, "/start": startSession,
+	"/projects": projectsList, "/start": startSession, "/ringback": switchRingback,
 }
 
 // withDeadline bounds a request: the phone's give it 15 s, as its offer does.

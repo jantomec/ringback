@@ -28,6 +28,7 @@ struct StartableProject: Identifiable, Hashable {
 
     var lastUsed: Date? { sessions.compactMap(\.seen).max() }
     var resumable: [PastSession] { sessions.filter { !$0.running } }
+    var running: [PastSession] { sessions.filter(\.running) }
 }
 
 struct PastSession: Identifiable, Hashable {
@@ -36,6 +37,8 @@ struct PastSession: Identifiable, Hashable {
     let seen: Date?
     /// It runs now: it's in Sessions, or open without ringback.
     let running: Bool
+    /// Ringback is on in it: it's in Sessions.
+    let ringback: Bool
 }
 
 /// A session you started from the phone, until it listens and Sessions lists it.
@@ -79,6 +82,11 @@ struct StartSessionSheet: View {
                 .navigationDestination(for: StartableProject.self) { project in
                     ProjectPage(project: project, severalMacs: severalMacs, starting: starting) { session in
                         Task { await start(project, session) }
+                    } turnOn: { session in
+                        // Rather than a second copy: it runs already, with ringback off. Its row in
+                        // Sessions shows it turning on.
+                        Task { await state.switchRingback(session.id, mac: project.mac, on: true) }
+                        dismiss()
                     }
                 }
                 .task { await load() }
@@ -190,9 +198,31 @@ private struct ProjectPage: View {
     let severalMacs: Bool
     let starting: Bool
     let start: (PastSession?) -> Void
+    let turnOn: (PastSession) -> Void
 
     var body: some View {
         List {
+            if !project.running.isEmpty {
+                Section {
+                    ForEach(project.running) { session in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(session.title.isEmpty ? String(localized: "Untitled session") : session.title).lineLimit(2)
+                                Text(session.ringback ? "Ringback on: it's in Sessions" : "Ringback off")
+                                    .font(.subheadline).foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            if !session.ringback {
+                                Button("Turn On") { turnOn(session) }
+                                    .buttonStyle(.bordered)
+                                    .accessibilityLabel("Turn on ringback in \(session.title.isEmpty ? project.name : session.title)")
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Running")
+                }
+            }
             Section {
                 Button { start(nil) } label: {
                     Label("New Session", systemImage: "plus.circle.fill")
@@ -253,7 +283,7 @@ struct StartingCard: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if late {
-                    Button("Close", action: close)
+                    Button("Hide", action: close)
                         .buttonStyle(.bordered)
                 } else {
                     ProgressView().frame(width: 46, height: 46)

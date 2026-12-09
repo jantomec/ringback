@@ -43,7 +43,7 @@ func TestProjectsListsFoldersMostRecentFirst(t *testing.T) {
 	p.remember(sessionC, webshop, "Search results")
 	p.remember("not-a-session", webshop, "ignored")
 
-	listed := p.list(map[string]bool{sessionC: true})
+	listed := p.list(map[string]liveSession{sessionC: {folder: webshop, title: "Search results", ringback: true}})
 	if len(listed) != 2 || listed[0]["project"] != "webshop" || listed[1]["project"] != "notes" {
 		t.Fatalf("projects: %v", listed)
 	}
@@ -51,7 +51,7 @@ func TestProjectsListsFoldersMostRecentFirst(t *testing.T) {
 	if len(sessions) != 2 || sessions[0]["session_id"] != sessionC || sessions[1]["session_id"] != sessionA {
 		t.Fatalf("webshop's sessions, newest first: %v", sessions)
 	}
-	if sessions[0]["running"] != true || sessions[1]["running"] != false || sessions[0]["title"] != "Search results" {
+	if sessions[0]["running"] != true || sessions[0]["ringback"] != true || sessions[1]["running"] != false || sessions[0]["title"] != "Search results" {
 		t.Fatalf("running and titles: %v", sessions)
 	}
 	if listed[0]["id"] != folderID(webshop) || strings.Contains(listed[0]["id"].(string), "/") {
@@ -89,16 +89,16 @@ func TestProjectsStart(t *testing.T) {
 
 	refusals := []struct {
 		project, session string
-		listening        map[string]bool
+		live             map[string]liveSession
 		status           int
 	}{
-		{"0123456789ab", "", nil, 404},                       // a project it doesn't know
-		{id, sessionC, nil, 404},                             // a session it doesn't know
-		{id, sessionB, map[string]bool{sessionB: true}, 409}, // listening now
-		{id, `x"; rm -rf ~; echo "`, nil, 404},               // never typed
+		{"0123456789ab", "", nil, 404}, // a project it doesn't know
+		{id, sessionC, nil, 404},       // a session it doesn't know
+		{id, sessionB, map[string]liveSession{sessionB: {folder: webshop, ringback: true}}, 409}, // running now
+		{id, `x"; rm -rf ~; echo "`, nil, 404},                                                   // never typed
 	}
 	for _, r := range refusals {
-		if _, status, _ := p.start(r.project, r.session, r.listening); status != r.status {
+		if _, status, _ := p.start(r.project, r.session, r.live); status != r.status {
 			t.Errorf("start(%q, %q): %d, want %d", r.project, r.session, status, r.status)
 		}
 	}
@@ -161,4 +161,24 @@ func TestProjectsStartFromWhatTheModRemembers(t *testing.T) {
 
 func itoa(n int64) string {
 	return strconv.FormatInt(n, 10)
+}
+
+// The sessions of the calls the agent remembers are offered too, at its start.
+func TestProjectsLearnFromCalls(t *testing.T) {
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	folder := filepath.Join(t.TempDir(), "webshop")
+	os.Mkdir(folder, 0o755)
+	c := newCalls(nil, func(string) {}, "")
+	c.projects.running = func() map[string]bool { return nil }
+	at := time.Date(2026, 12, 8, 14, 0, 0, 0, time.UTC)
+	c.past.set("call-1", pastCall{call: &Call{ID: "call-1", Session: sessionA, Cwd: folder, At: float64(at.Unix())}})
+	c.calls.set("call-2", &Call{ID: "call-2", Session: "not-a-session", Cwd: folder})
+	c.learnProjects()
+	listed := c.projects.list(nil)
+	if len(listed) != 1 || listed[0]["project"] != "webshop" {
+		t.Fatalf("learned: %v", listed)
+	}
+	if s := listed[0]["sessions"].([]map[string]any); len(s) != 1 || s[0]["seen"] != at.Format(time.RFC3339) {
+		t.Fatalf("its session: %v", s)
+	}
 }

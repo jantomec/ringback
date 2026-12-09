@@ -135,12 +135,21 @@ enum Switchboard {
     /// The sessions you can call, with ringback on, on every Mac, by project, each with where
     /// its call's audio goes (the hub). As for the waiting calls, only a paired phone gets them:
     /// a session's ID lets whoever has it call the session.
-    static func contacts(token: String) async throws -> [Contact] {
+    /// With them, the sessions running with ringback off on each Mac that's awake, from a hub
+    /// that lists them.
+    static func sessions(token: String) async throws -> ([Contact], [OffSession]) {
         let data = try await post("contacts", ["token": token, "key": Shared.key ?? ""], timeout: 5)
-        guard let listed = (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["contacts"] as? [[String: Any]]
+        guard let answer = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let listed = answer["contacts"] as? [[String: Any]]
         else { throw URLError(.cannotParseResponse) }
         let iso = ISO8601DateFormatter()
-        return listed.compactMap { contact in
+        let off = (answer["off"] as? [[String: Any]] ?? []).compactMap { session -> OffSession? in
+            guard let id = session["session_id"] as? String, let project = session["project"] as? String,
+                let mac = session["mac"] as? String
+            else { return nil }
+            return OffSession(session: id, project: project, mac: mac)
+        }
+        let contacts = listed.compactMap { contact -> Contact? in
             guard let session = contact["session_id"] as? String, let project = contact["project"] as? String,
                 let voice = (contact["voice"] as? String).flatMap(URL.init(string:))
             else { return nil }
@@ -148,8 +157,17 @@ enum Switchboard {
             return Contact(
                 session: session, project: project, voice: voice, subject: subject,
                 briefedAt: (contact["briefed_at"] as? String).flatMap(iso.date(from:)),
-                since: (contact["since"] as? String).flatMap(iso.date(from:)))
+                since: (contact["since"] as? String).flatMap(iso.date(from:)), mac: contact["mac"] as? String)
         }
+        return (contacts, off)
+    }
+
+    /// Switches ringback on or off in a session running on that Mac; throws StartRefused with
+    /// the hub's or the Mac's reason.
+    static func switchRingback(token: String, mac: String, session: String, on: Bool) async throws {
+        _ = try await askMac(
+            "ringback", ["token": token, "key": Shared.key ?? "", "mac": mac, "session_id": session, "on": on], mac: mac,
+            timeout: 10)
     }
 
     /// Reports a call event, stamped with when it happened here, and retries until the
@@ -202,7 +220,8 @@ enum Switchboard {
                     guard let id = session["session_id"] as? String else { return nil }
                     return PastSession(
                         id: id, title: session["title"] as? String ?? "",
-                        seen: (session["seen"] as? String).flatMap(iso.date(from:)), running: session["running"] as? Bool ?? false)
+                        seen: (session["seen"] as? String).flatMap(iso.date(from:)), running: session["running"] as? Bool ?? false,
+                        ringback: session["ringback"] as? Bool ?? false)
                 }
                 return StartableProject(id: id, mac: name, name: folder, sessions: sessions)
             }
@@ -216,8 +235,19 @@ enum Switchboard {
     static func start(token: String, mac: String, project: String, session: String?) async throws -> String {
         var body: [String: Any] = ["token": token, "key": Shared.key ?? "", "mac": mac, "project_id": project]
         if let session { body["session_id"] = session }
+        guard let started = try await askMac("start", body, mac: mac, timeout: 16)["session_id"] as? String else {
+            throw StartRefused(mac: mac, reason: "the hub didn't say which session")
+        }
+        return started
+    }
+
+    /// A request a Mac answers, through the hub: its answer, or StartRefused with the hub's or
+    /// the Mac's reason.
+    private static func askMac(_ path: String, _ body: [String: Any], mac: String, timeout: TimeInterval) async throws
+        -> [String: Any]
+    {
         guard let base = url else { throw URLError(.badURL) }
-        var request = URLRequest(url: base.appending(path: "start"), timeoutInterval: 16)
+        var request = URLRequest(url: base.appending(path: path), timeoutInterval: timeout)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
@@ -226,10 +256,8 @@ enum Switchboard {
         let answer = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
         let error = answer["error"] as? String
         if status == 401, error == "not paired" { throw NotPaired() }
-        guard status == 200, let started = answer["session_id"] as? String else {
-            throw StartRefused(mac: mac, reason: error ?? "the hub answered \(status)")
-        }
-        return started
+        guard status == 200 else { throw StartRefused(mac: mac, reason: error ?? "the hub answered \(status)") }
+        return answer
     }
 
     @discardableResult
@@ -264,7 +292,10 @@ struct StartRefused: LocalizedError {
         switch reason {
         case "the Mac isn't linked": "\(mac) is asleep or offline."
         case "unknown project", "unknown session": "That's no longer on \(mac)."
-        case "the Mac didn't answer": "\(mac) didn't answer in time."
+        case "the Mac didn't answer": "\(mac) didn't answer. It may be asleep."
+        case "it isn't running": "It's no longer running on \(mac)."
+        case "that session can't be switched from the phone until it reloads ringback":
+            "That session runs an older ringback. Switch it in its terminal on \(mac)."
         default: reason.prefix(1).uppercased() + reason.dropFirst() + "."
         }
     }

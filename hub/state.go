@@ -400,9 +400,10 @@ func listContacts() ([]map[string]string, error) {
 	}
 	listed := []map[string]string{}
 	voice := hubURL()
-	for _, entry := range all {
+	for key, entry := range all {
 		for _, session := range entry.Sessions {
-			item := map[string]string{"voice": voice}
+			// The Mac it runs on, so the phone can switch its ringback off (/ringback).
+			item := map[string]string{"voice": voice, "mac": strings.TrimPrefix(key, "agent:")}
 			for k, v := range session {
 				item[k] = v
 			}

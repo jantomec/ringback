@@ -127,6 +127,8 @@ struct Contact: Identifiable, Equatable {
     let briefedAt: Date?
     /// Since when ringback has been on in it, as its agent saw.
     let since: Date?
+    /// The Mac it runs on, as the hub names it; nil from a hub before it said.
+    var mac: String? = nil
 }
 
 /// The call you're on, while it lasts; the in-call screen shows it.
@@ -214,6 +216,12 @@ final class AppState {
     var contacts: [Contact] = []
     /// Sessions you started from the phone, until they listen (StartSession.swift).
     var starting: [StartingSession] = []
+    /// Sessions running with ringback off, on Macs that are awake (SwitchRingback.swift).
+    var offSessions: [OffSession] = []
+    /// Ringback switched on or off from the phone, by session, until Sessions shows it so.
+    var switching: [String: Switching] = [:]
+    /// Counts what the phone asked a Mac for that failed: the error haptic plays on each.
+    var failures = 0
     /// What sessions showed you, newest first, as the hub last gave them; and the one open.
     var shown: [ShownItem] = []
     var openShown: ShownItem?
@@ -277,10 +285,44 @@ final class AppState {
     @MainActor
     func refreshContacts() async {
         guard Switchboard.url != nil, let token else { return }
-        if let found = try? await Switchboard.contacts(token: token), found != contacts {
+        guard let (found, off) = try? await Switchboard.sessions(token: token) else { return }
+        if found != contacts {
+            let started = starting.contains { s in found.contains { $0.session == s.id } }
             contacts = found
             SiriCalls.teach(found)
             starting.removeAll { s in found.contains { $0.session == s.id } }
+            if started { confirmations += 1 }
+        }
+        if off != offSessions { offSessions = off }
+        settleSwitching()
+    }
+
+    /// Switches ringback on or off in a running session ("Starting a session from the phone"
+    /// in docs/design.md): pending at once, done when Sessions shows it so, failed if the Mac
+    /// refuses or hasn't done it in time.
+    @MainActor
+    func switchRingback(_ session: String, mac: String, on: Bool) async {
+        guard let token else { return }
+        switching[session] = Switching(on: on, mac: mac, at: .now)
+        do {
+            try await Switchboard.switchRingback(token: token, mac: mac, session: session, on: on)
+            await refreshContacts()
+        } catch {
+            switching[session]?.problem = error.localizedDescription
+            failures += 1
+        }
+    }
+
+    private func settleSwitching() {
+        for (session, s) in switching where s.problem == nil {
+            let listening = contacts.contains { $0.session == session }
+            if s.on == listening {
+                switching[session] = nil
+                if s.on { confirmations += 1 }
+            } else if Date.now.timeIntervalSince(s.at) > Switching.patience {
+                switching[session]?.problem = String(localized: "\(s.mac) didn't confirm. Try again, or check the session on the Mac.")
+                failures += 1
+            }
         }
     }
 

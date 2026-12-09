@@ -69,8 +69,15 @@ func sessionSide(c *Calls) http.Handler {
 		answer["ok"] = true
 		reply(w, 200, answer)
 	})
+	mux.HandleFunc("GET /sessions/{id}/presence", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		reply(w, 200, c.checkIn(r.PathValue("id"), q.Get("project"), q.Get("cwd")))
+	})
 	mux.HandleFunc("GET /sessions/{id}/messages", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
+		if q.Get("switches") == "1" {
+			c.takesSwitches(r.PathValue("id"))
+		}
 		reply(w, 200, map[string]any{"messages": c.collect(r.PathValue("id"), q.Get("project"), q.Get("cwd"), q.Get("turning"))})
 	})
 	mux.HandleFunc("POST /sessions/{id}/messages", func(w http.ResponseWriter, r *http.Request) {
