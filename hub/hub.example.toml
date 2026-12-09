@@ -16,6 +16,14 @@ listen = "10.0.0.1:8787"
 # address by the name the certificate is for, such as "https://hub.example.com:8787".
 # url = "http://10.0.0.1:8787"
 
+# Behind a reverse proxy that does the HTTPS (optional), such as Caddy on port 443: its
+# addresses, comma-separated. The hub then takes the visitor's address from the proxy's
+# X-Forwarded-For, for its limits and the portal's lockout, and ignores that header from anyone
+# else. Set url to the proxy's https:// address; the hub itself serves plain HTTP, without
+# [tls]. The calls' audio doesn't go through the proxy: it reaches the hub at `listen`'s address,
+# over UDP, so that must be one the phone reaches, not 127.0.0.1.
+# proxy = "10.0.0.1"
+
 # HTTPS and WSS instead of plain HTTP (optional): the certificate chain and its key, as PEM
 # files, such as an ACME client (lego, acme.sh, certbot) writes them. The hub reads them again
 # when they change, so a renewal needs no restart, and logs a week ahead if they run out.

@@ -56,7 +56,8 @@ type pendingPasskey struct {
 }
 
 // passkeyParty is the portal's origin and relying party, from the hub's url: passkeys need
-// it on https by a name, not an address; "" and why not otherwise.
+// it on https by a name, not an address, served by the hub or a reverse proxy in front of it;
+// "" and why not otherwise.
 func passkeyParty() (webauthnExpect, string) {
 	raw := testParty
 	if raw == "" {
@@ -64,8 +65,8 @@ func passkeyParty() (webauthnExpect, string) {
 	}
 	u, err := url.Parse(raw)
 	switch {
-	case raw == "" || err != nil || u.Scheme != "https" || !servingTLS && testParty == "":
-		return webauthnExpect{}, "Passkeys need the hub on HTTPS by a name: url and [tls] in its hub.toml."
+	case raw == "" || err != nil || u.Scheme != "https":
+		return webauthnExpect{}, "Passkeys need the hub on HTTPS by a name: url in its hub.toml, with [tls] or a reverse proxy."
 	case net.ParseIP(u.Hostname()) != nil:
 		return webauthnExpect{}, "Passkeys need the hub by a name, not an address: url in its hub.toml."
 	}

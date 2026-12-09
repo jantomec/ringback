@@ -91,6 +91,14 @@ On the always-on Mac, fill in `~/.config/ringback/hub.toml`:
 - `[apns]` is your team ID and the app's bundle ID, and `[apns.sandbox]` the key: its key ID
   and the path of its `.p8` file.
 
+**Behind a reverse proxy (optional).** A proxy such as Caddy can do the HTTPS instead, on port
+443, for this and other services on the machine: the hub serves plain HTTP on `listen`, `url` is
+the proxy's `https://` address, and `proxy` names the proxy's address, whose X-Forwarded-For the
+hub then trusts for the visitor's address (its limits and the portal's lockout). The calls'
+audio doesn't go through the proxy: it reaches the hub over UDP at `listen`'s address, which must
+be one the phone reaches. The links' WebSockets do, and need no timeout in it; nor do files the
+sessions show you (up to 100 MB).
+
 **HTTPS (optional).** On a private network plain HTTP is enough, since the VPN encrypts it. To
 have the hub serve HTTPS and WSS instead, as a hub on a public address will need (not
 supported yet: "The network" in `design.md`), give it a certificate under `[tls]`: `cert`,

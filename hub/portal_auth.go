@@ -353,7 +353,7 @@ func keyOf(id string) string {
 
 func setCookie(w http.ResponseWriter, name, value string, maxAge int) {
 	http.SetCookie(w, &http.Cookie{Name: name, Value: value, Path: "/portal", MaxAge: maxAge,
-		HttpOnly: true, Secure: servingTLS, SameSite: http.SameSiteStrictMode})
+		HttpOnly: true, Secure: secureOrigin(), SameSite: http.SameSiteStrictMode})
 }
 
 func clearCookie(w http.ResponseWriter, name string) { setCookie(w, name, "", -1) }
@@ -459,13 +459,39 @@ func sameToken(r *http.Request, want string) bool {
 	return want != "" && subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
 }
 
-// address is where a request comes from, without its port.
+// address is where a request comes from, without its port. Behind a reverse proxy the hub
+// trusts (`proxy` in hub.toml), that's the visitor's address, the last the proxy added to
+// X-Forwarded-For; the header from anyone else is ignored, as it could say anything.
 func address(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		host = r.RemoteAddr
+	}
+	if forwarded := r.Header.Values("X-Forwarded-For"); len(forwarded) > 0 && trustedProxy(host) {
+		hops := strings.Split(forwarded[len(forwarded)-1], ",")
+		if ip := net.ParseIP(strings.TrimSpace(hops[len(hops)-1])); ip != nil {
+			return ip.String()
+		}
 	}
 	return host
+}
+
+// trustedProxy says whether a request from this address comes through the reverse proxy in
+// front of the hub (`proxy` in hub.toml: its addresses, comma-separated), which does the HTTPS
+// and passes the visitor's address on.
+func trustedProxy(host string) bool {
+	for _, p := range strings.Split(loadConfig()["proxy"], ",") {
+		if p = strings.TrimSpace(p); p != "" && p == host {
+			return true
+		}
+	}
+	return false
+}
+
+// secureOrigin says whether the portal is reached over HTTPS: the hub serves it ([tls]), or a
+// reverse proxy in front of it does, as its https url says. Its cookies are then Secure.
+func secureOrigin() bool {
+	return servingTLS || strings.HasPrefix(loadConfig()["url"], "https://")
 }
 
 // addressRefused says whether an address is refused for now, after maxFailures failed logins.
