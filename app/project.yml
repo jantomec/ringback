@@ -48,12 +48,22 @@ targets:
         com.apple.developer.usernotifications.communication: true
         # "Call webshop on Ringback" (RingbackIntents).
         com.apple.developer.siri: true
+        # Ringback on the car's screen (CarPlay.swift): assigned by Apple to the team.
+        com.apple.developer.carplay-communication: true
     info:
       path: Ringback/Info.plist
       properties:
         CFBundleDisplayName: Ringback
         RingbackKeychainGroup: $(AppIdentifierPrefix)$(RINGBACK_BUNDLE_ID).shared
         UILaunchScreen: {}
+        # The car's screen is a scene of its own (CarPlay.swift); SwiftUI makes the phone's.
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            CPTemplateApplicationSceneSessionRoleApplication:
+              - UISceneClassName: CPTemplateApplicationScene
+                UISceneConfigurationName: CarPlay
+                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).CarPlaySceneDelegate
         UIBackgroundModes: [voip, audio, remote-notification]
         # What a session shows you arrives as a message from it (Notifications).
         # A call Siri hands over (RingbackIntents) is an INStartCallIntent.

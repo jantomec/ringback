@@ -887,6 +887,19 @@ Apple doesn't say, so none of this is checked: whether Siri starts the app in th
 for the call, whether it works on a locked phone, whether it works in CarPlay without the
 entitlement, and how Siri writes down a name that isn't in Contacts.
 
+### Ringback's own screens in the car
+
+Apple assigned the CarPlay Communication entitlement on 2026-12-09. The car shows two tabs, as
+the Phone app's own: Recents, the calls that wait and then the call history, and Sessions, the
+sessions with ringback on, each with its monogram, name and what it last said or how its call
+went. A tap calls, as the app's buttons do, through CallKit, so the car shows its own call
+screen; nothing can be called while you're on a call. Sessions starts with Siri's "Call…"
+(the list's assistant cell), which Ringback's Siri extension answers (Calling a session by
+Siri). The lists follow the app's, and while the car shows them the app fetches the sessions
+and waiting calls every 3 s, as its Sessions tab does. What sessions show you stays on the
+phone. The car's screen is a scene of its own (`UIApplicationSceneManifest`), which UIKit can
+start with no window on the phone. Not tried: the CarPlay Simulator or a car.
+
 ## Staying up
 
 - **The agent** writes what it keeps to `voice-state.json` beside its socket
@@ -1638,9 +1651,10 @@ host unable to read their calls.
   in a real car), but you can't start one there: calling a session means picking up the phone.
   Decided (2026-12-09): Ringback's own screens in the car, so you can call a session from the
   car as the Phone app calls from its Recents and Favorites. They need the Communication
-  entitlement from Apple (there's no development route). Requested on 2026-12-09, as a
-  Communication app (the form asked only for the app type); Apple gives no time. Then: Recents
-  and Sessions as lists, with a tap to call. Siri's
+  entitlement from Apple (there's no development route): requested and assigned on
+  2026-12-09. Built (`app/Ringback/CarPlay.swift`): Recents and Sessions as two tabs of lists,
+  a tap to call, and Siri's "Call…" at the top of Sessions. Left: the capability switched on
+  for the app's ID, and trying it in CarPlay Simulator and the car. Siri's
   `INStartCallIntent` (Calling a session by Siri) is built and on the phone; left: trying it on
   the phone and in the car.
 - [ ] **Starting a session from the phone** (Starting a session from the phone): the + on

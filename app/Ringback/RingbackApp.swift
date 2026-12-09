@@ -16,6 +16,9 @@ struct RingbackApp: App {
 }
 
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    /// The one there is, for the car's screen (CarPlay.swift), which UIKit starts apart from
+    /// SwiftUI's window, sometimes alone.
+    static weak var shared: AppDelegate?
     let state = AppState()
     lazy var calls = CallService(state: state)
     lazy var push = PushService(calls: calls, state: state)
@@ -24,6 +27,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
+        Self.shared = self
         // The settings' defaults, before anything reads them (AppSettings).
         AppSettings.register()
         #if DEBUG
