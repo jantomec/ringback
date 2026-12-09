@@ -753,7 +753,8 @@ against Apple's documentation on 2026-12-09, mostly the CarPlay Developer Guide'
   handle) hasn't been tried in the car. Xcode 27's Device Hub includes CarPlay Simulator,
   which runs CarPlay on an iPhone attached by a USB cable, as a car would.
 - **Ringback's own screens in the car need an entitlement Apple approves.** You request it at
-  developer.apple.com/carplay and name the app's category. Apple gives no time for approval
+  developer.apple.com/carplay and name the app's category; on 2026-12-09 that was all the form
+  asked. Apple gives no time for approval
   and says to request it early; forum posts report weeks. An app can have only one category.
   Two fit:
   - *Communication* (`com.apple.developer.carplay-communication`, iOS 14). An app that only
@@ -1561,7 +1562,8 @@ host unable to read their calls.
   in a real car), but you can't start one there: calling a session means picking up the phone.
   Decided (2026-12-09): Ringback's own screens in the car, so you can call a session from the
   car as the Phone app calls from its Recents and Favorites. They need the Communication
-  entitlement from Apple (there's no development route); you submit the request, and Apple
-  gives no time. Then: Recents and Sessions as lists, with a tap to call. Siri's
+  entitlement from Apple (there's no development route). Requested on 2026-12-09, as a
+  Communication app (the form asked only for the app type); Apple gives no time. Then: Recents
+  and Sessions as lists, with a tap to call. Siri's
   `INStartCallIntent` (Calling a session by Siri) is built and on the phone; left: trying it on
   the phone and in the car.
