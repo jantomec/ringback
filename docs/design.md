@@ -637,6 +637,42 @@ session's latest briefing and opens with what's new; with no briefing yet, it sa
 nothing of the session's work and asks what you want. A session that stopped listening
 meanwhile refuses the call, and the app says so.
 
+## Starting a session from the phone
+
+The + on Sessions starts a session on a Mac, as you'd start one there. It works in a project
+where a session has had ringback on: a new session, or one of its past sessions resumed. The
+Mac's agent opens a Ghostty window in the project's folder and types Claude Code's command
+into your shell there, with ringback on. The session shows in Sessions within seconds, and you
+call it like any other.
+
+- **What the agent remembers.** Each session that listens: its folder, its title and when it
+  last listened (`projects.json` beside the agent's state). The first time, it takes what the
+  mod remembers: the sessions that had ringback on in the last 30 days, each with the folder
+  its transcript names. A folder that's gone isn't offered.
+- **The sheet.** Projects, the most recently used first, with the Mac's name when there are
+  several. A project's page has New Session, and its past sessions that aren't running, to
+  resume: at most 8, the most recent first. A session runs if it listens, or if
+  `claude agents --json` lists it. A Mac that's asleep isn't linked to the hub, so isn't
+  listed.
+- **After the tap.** The sheet closes, and a card in Sessions says the session is starting.
+  The app knows the session's ID (the agent gives a new session its ID with `--session-id`),
+  so the session's own card takes the place of that card once it listens. After 30 s the card
+  says the session may be waiting for an answer at the Mac, as for an update, a login or a
+  folder to trust, and can be closed. A refusal shows as an alert: the Mac is asleep, the
+  folder is gone, the session already runs, or macOS doesn't let the agent control Ghostty.
+- **Ringback on.** The agent types `/ringback on`, which sets ringback on rather than
+  switching it, as `/ringback` does. A resumed session that had it on keeps it on.
+- **Safety.** Only a paired phone may start a session. The phone names a folder by the ID the
+  agent made for it, and a session by its ID. The agent types only
+  `claude --session-id <new ID> "/ringback on"` or `claude --resume <ID> "/ringback on"`, and
+  never runs a path or command sent from the phone.
+- **Why a Ghostty window.** You chose it over a background session (`claude --bg`). That would
+  need no window, but it works in its own git worktree, commits and pushes by itself, and
+  stops after an hour idle, when ringback can't reach it. Ghostty 1.3 and later take
+  AppleScript. macOS asks once, on the Mac, whether the agent may control Ghostty (Privacy &
+  Security, Automation). From a terminal in Ghostty the script opened a window in the folder
+  and ran what it typed, with `claude` found in the shell's path.
+
 ## Showing you things
 
 A call can't show you a render, a plot or a recording, and nobody watches the phone during a
@@ -1425,6 +1461,12 @@ how things look):
   pause, and `TestRealInstallments` with Opus 5.5, once); not on a call yet;
 - the voice checking on the session (`check_session`: the agent's tests and `TestRealCheck`
   with Opus 5.5, once); not on a call yet;
+- starting a session from the phone (Starting a session from the phone): the agent's
+  remembering, listing and starting, and its refusals (its tests, with a stand-in window), the
+  hub passing the phone's requests to an agent (`TestStartingSessions`), `/ringback on` and
+  `off` (the mod's tests), and Ghostty's AppleScript run from a terminal; not yet from the
+  agent's service or the phone, and the sheet and card not yet seen (`tools/app-screens`
+  can't run on this Mac's simulator now);
 - calling a session by Siri (Calling a session by Siri): matching the names (`tools/siri-names`,
   19 of 19), and the app with its Siri extension signed and installed on the phone; not yet
   tried on the phone.
@@ -1567,3 +1609,6 @@ host unable to read their calls.
   and Sessions as lists, with a tap to call. Siri's
   `INStartCallIntent` (Calling a session by Siri) is built and on the phone; left: trying it on
   the phone and in the car.
+- [ ] **Starting a session from the phone** (Starting a session from the phone): the + on
+  Sessions opens a Ghostty window on a Mac, with a new session in a project where ringback has
+  been on, or a past session resumed, with ringback on. Built; left: trying it from the phone.

@@ -24,6 +24,8 @@ type standInAgent struct {
 	t      *testing.T
 	ws     *websocket.Conn
 	refuse map[string]any
+	// replies answers other requests, by their type.
+	replies map[string]map[string]any
 
 	mu  sync.Mutex
 	got []map[string]any
@@ -65,7 +67,16 @@ func (a *standInAgent) listen() {
 		a.mu.Lock()
 		a.got = append(a.got, m)
 		refuse := a.refuse
+		fields, answers := a.replies[str(m, "type")]
 		a.mu.Unlock()
+		if answers {
+			reply := map[string]any{"type": "reply", "id": m["id"]}
+			for k, v := range fields {
+				reply[k] = v
+			}
+			a.write(reply)
+			continue
+		}
 		if m["type"] != "view" {
 			continue
 		}

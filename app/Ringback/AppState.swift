@@ -212,6 +212,8 @@ final class AppState {
     var status: HubStatus?
     /// The sessions you can call, by project, as the hub last gave them.
     var contacts: [Contact] = []
+    /// Sessions you started from the phone, until they listen (StartSession.swift).
+    var starting: [StartingSession] = []
     /// What sessions showed you, newest first, as the hub last gave them; and the one open.
     var shown: [ShownItem] = []
     var openShown: ShownItem?
@@ -278,6 +280,7 @@ final class AppState {
         if let found = try? await Switchboard.contacts(token: token), found != contacts {
             contacts = found
             SiriCalls.teach(found)
+            starting.removeAll { s in found.contains { $0.session == s.id } }
         }
     }
 

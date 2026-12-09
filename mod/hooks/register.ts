@@ -169,8 +169,13 @@ export const register: Register = on => {
   on('tool.call', { tool: 'mcp__ringback__show' }, async ($, e) => show($, e.path, e.caption))
   on('tool.call', { tool: 'mcp__ringback__send_text' }, async ($, e) => sendText($, e.text, e.title))
 
-  on('command.run', { command: 'ringback' }, async $ => {
-    await switchTo($, !isOn)
+  // `/ringback` switches it, `/ringback on` and `/ringback off` set it: the app starts and
+  // resumes sessions with `on`, which a resumed session that had it on keeps (projects.go in
+  // the agent).
+  on('command.run', { command: 'ringback' }, async ($, e) => {
+    const arg = e.args.trim().toLowerCase()
+    const want = arg === 'on' ? true : arg === 'off' ? false : !isOn
+    if (want !== isOn) await switchTo($, want)
     if (!isOn) return { text: 'Ringback is off.' }
     const text = 'Ringback is on: this session calls your phone when it finishes.'
     return { text: (await remoteControlStarts($)) ? text : `${text} ${NO_REMOTE_CONTROL}` }

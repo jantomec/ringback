@@ -13,7 +13,8 @@ names the phone is its push token, with the key it got when it paired: `/pair` t
 one-time code from the portal (`ringback://pair?hub=…&code=…`, "The hub's portal" in
 `docs/design.md`) for that key, and every request that carries the push token (`token`) must
 carry the key (`key`) too, or the hub answers 401 `{"error": "not paired"}`. Each request gets
-at most 5 s, or 15 s for `/offer`, `/answered`, `/claude-app`, `/reask` and `/cancel`.
+at most 5 s, or 15 s for `/offer`, `/answered`, `/claude-app`, `/reask`, `/cancel`, `/projects`
+and `/start`.
 
 | Endpoint | What it's for |
 |---|---|
@@ -33,6 +34,8 @@ at most 5 s, or 15 s for `/offer`, `/answered`, `/claude-app`, `/reask` and `/ca
 | `/shown` | what sessions showed you, newest first, kept a week: each with its `id`, `session_id`, `project`, `kind` (`image`, `pdf`, `video`, `model` or `text`), `name`, `caption`, `at`, text's `preview`, a model's `model` (its facts: `animated`, `frames`, `fps`, `up`…), and its `file`'s, `poster`'s and `thumb`'s `size` and `type` (a model has no file) |
 | `/shown/file` | `{"id", "part": "file" \| "poster" \| "thumb"}` with the token and key: that file, as it came, with its `Content-Type`; 404 if it isn't kept. Up to 5 min |
 | `/view` | a model's live view: `{"shown_id", "sdp", "width", "height"}` with the token and key, the phone's WebRTC offer with a video transceiver that receives only and two data channels, `control` (reliable) and `camera` (unordered, never resent). The hub asks its agents (`view`) and answers `{"sdp", "view_id"}`, or as the agents refused: 404 (no computer has it), 409 (its computer can't render 3D models, and why), 410 (it's gone from there). Up to 45 s. The phone sends where it looks from (`{"camera": {"yaw", "pitch", "distance", "target"}}`) on `camera` as it moves and on `control` where it lets go, and `{"frame": n}` and `{"play": bool}` on `control`; the renderer's `ready` and state come back on `control` (`render/README.md`), and `{"status": "ended", "why"}` when it ends |
+| `/projects` | `{"token", "key"}`: what each linked Mac can start ("Starting a session from the phone" in `docs/design.md`), `{"macs": [{"name", "projects": [{"id", "project", "sessions": [{"session_id", "title", "seen", "running"}]}]}]}`, each Mac's projects as its agent lists them, the most recently used first; a Mac that didn't answer within 6 s has `"error"` and no projects |
+| `/start` | `{"token", "key", "mac", "project_id", "session_id"?}`: that Mac opens a Ghostty window in the project's folder, with a new session, or the one named resumed, and ringback on. Answers `{"ok": true, "session_id"}`, or the agent's refusal (404 `unknown project` or `unknown session`, 409 already running or Ghostty can't be opened, 410 the folder is gone); 404 `the Mac isn't linked`, 504 `the Mac didn't answer` |
 | `/ping` | `GET`: whether the hub can be reached, checked while the phone rings |
 | `/phone-speech` | a WebSocket, for a call the phone hears and speaks itself (the last section) |
 
@@ -137,6 +140,8 @@ the phone with the reply's `status` and `error`.
 | hub → agent | `{"type": "offer", "id": 2, "call_id", "kind": "ring" \| "now" \| "back" \| "contact", "session_id" (for contact), "ringing": true}`. Reply: `{"ok": true}` (the call goes ahead; the agent readies its Haiku) or a refusal (`403 unknown call`, `403 not listening`…). The phone's offer itself carries the sensitivity and background filter, which the hub keeps for the hearing stream |
 | hub → agent | `{"type": "claude_app", "id": 3, "call_id"}`, from `/claude-app`. Reply: ok, or `403 not waiting`, `409 not listening`, `409 no question` |
 | hub → agent | `{"type": "cancel", "id": 4, "call_id", "by": "phone"}` (or `"portal"`), from `/cancel` or the portal: the agent forgets the waiting call, settles what it asked as `cancelled`, tells the session and sends `drop`. Reply: ok, or `403 not waiting` |
+| hub → agent | `{"type": "projects", "id": 6}`, from `/projects`. Reply: `{"ok": true, "projects": [...]}`, as `/projects` gives them (`agent/projects.go`) |
+| hub → agent | `{"type": "start", "id": 7, "project_id", "session_id"?}`, from `/start`. Reply: `{"ok": true, "session_id"}` once the Ghostty window has opened (a new session's ID is made by the agent), or a refusal: `404 unknown project`, `404 unknown session`, `409 it's already running`, `409` Ghostty can't be opened (and why), `410 its folder is gone` |
 
 ### What sessions show you
 

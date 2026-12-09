@@ -420,6 +420,16 @@ test('running /ringback again switches it off', async ($, on) => {
   expect(asked.prompts.length).toBe(0)
 })
 
+test('/ringback on and off set it rather than switch it', async ($, on) => {
+  engine(on)
+  await start($)
+  expect((await $.command.run({ command: 'ringback', args: 'on' })).text).toMatch(/^Ringback is on/)
+  expect((await $.command.run({ command: 'ringback', args: ' On ' })).text).toMatch(/^Ringback is on/)
+  expect((await $.command.run({ command: 'ringback', args: 'off' })).text).toBe('Ringback is off.')
+  expect((await $.command.run({ command: 'ringback', args: 'off' })).text).toBe('Ringback is off.')
+  expect((await $.command.run({ command: 'ringback', args: '' })).text).toMatch(/^Ringback is on/)
+})
+
 test('while on, the line under the prompt says so', async ($, on) => {
   engine(on)
   // Stands for the engine's own line: the hint, and the tail a hook adds.

@@ -643,9 +643,13 @@ type Calls struct {
 	started    time.Time // when the agent started, as the sessions' mods find it again
 	// Since when each session listens (Unix seconds), and its project and folder, as its mod
 	// says them when it collects: the app's Sessions tab.
-	since   map[string]float64
-	named   map[string][2]string
-	titles  titles // each session's title, for the caller's name (title.go)
+	since  map[string]float64
+	named  map[string][2]string
+	titles titles // each session's title, for the caller's name (title.go)
+
+	// Every session that has had ringback on here, to start again from the phone (projects.go).
+	projects *projects
+
 	asking  sync.Mutex
 	awake   *exec.Cmd
 	closing sync.WaitGroup // Models of forgotten calls, while they close
@@ -661,6 +665,7 @@ func newCalls(hub placer, log func(string), state string) *Calls {
 		hub: hub, log: log, state: state, waiting: map[string][]Message{}, pool: map[string]*ordered[*Ask]{},
 		since: map[string]float64{}, named: map[string][2]string{}, changed: make(chan struct{}, 1), started: time.Now(),
 		owed: map[string]time.Time{}, deliveries: map[string][]*delivery{}, turning: map[string]turning{},
+		projects: newProjects(projectsFile(state), log),
 	}
 }
 
@@ -1261,7 +1266,9 @@ func (c *Calls) contacts() []map[string]any {
 		if !ok {
 			at = unixNow()
 		}
-		entry := map[string]any{"session_id": session, "project": callerName(project, c.titles.of(session)), "since": stamp(at)}
+		title := c.titles.of(session)
+		c.projects.remember(session, c.named[session][1], title)
+		entry := map[string]any{"session_id": session, "project": callerName(project, title), "since": stamp(at)}
 		if latest != nil {
 			entry["subject"], entry["briefed_at"] = latest.Subject, stamp(latest.At)
 		}
@@ -1370,6 +1377,27 @@ func (c *Calls) toClaudeApp(id string) string {
 
 // listening says whether a session's mod collected what waits for it within listeningFor:
 // ringback is on in it, and it hasn't ended.
+// listeningNow is the sessions that listen now.
+func (c *Calls) listeningNow() map[string]bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	now := map[string]bool{}
+	for _, session := range c.seen.keys {
+		if c.listening(session) {
+			now[session] = true
+		}
+	}
+	return now
+}
+
+// projectsFile keeps the sessions you can start from the phone, beside the state file.
+func projectsFile(state string) string {
+	if state == "" {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(state), "projects.json")
+}
+
 func (c *Calls) listening(session string) bool {
 	seen, ok := c.seen.get(session)
 	return ok && time.Since(seen) < listeningFor

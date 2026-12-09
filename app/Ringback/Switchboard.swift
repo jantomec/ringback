@@ -186,6 +186,52 @@ enum Switchboard {
         #endif
     }
 
+    /// What you can start from the phone ("Starting a session from the phone" in
+    /// docs/design.md): each linked Mac's projects, the folders where sessions have had
+    /// ringback on, with their past sessions. A Mac that's asleep isn't linked, so isn't there.
+    static func projects(token: String) async throws -> [StartableMac] {
+        let data = try await post("projects", ["token": token, "key": Shared.key ?? ""], timeout: 12)
+        guard let macs = (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["macs"] as? [[String: Any]]
+        else { throw URLError(.cannotParseResponse) }
+        let iso = ISO8601DateFormatter()
+        return macs.compactMap { mac in
+            guard let name = mac["name"] as? String else { return nil }
+            let projects = (mac["projects"] as? [[String: Any]] ?? []).compactMap { project -> StartableProject? in
+                guard let id = project["id"] as? String, let folder = project["project"] as? String else { return nil }
+                let sessions = (project["sessions"] as? [[String: Any]] ?? []).compactMap { session -> PastSession? in
+                    guard let id = session["session_id"] as? String else { return nil }
+                    return PastSession(
+                        id: id, title: session["title"] as? String ?? "",
+                        seen: (session["seen"] as? String).flatMap(iso.date(from:)), running: session["running"] as? Bool ?? false)
+                }
+                return StartableProject(id: id, mac: name, name: folder, sessions: sessions)
+            }
+            return StartableMac(name: name, projects: projects, answered: mac["error"] == nil)
+        }
+    }
+
+    /// Has the Mac open a Ghostty window in the project's folder and start Claude Code there
+    /// with ringback on: a new session, or the one named, resumed. Returns the session's ID;
+    /// throws StartRefused with the hub's or the Mac's reason.
+    static func start(token: String, mac: String, project: String, session: String?) async throws -> String {
+        var body: [String: Any] = ["token": token, "key": Shared.key ?? "", "mac": mac, "project_id": project]
+        if let session { body["session_id"] = session }
+        guard let base = url else { throw URLError(.badURL) }
+        var request = URLRequest(url: base.appending(path: "start"), timeoutInterval: 16)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        let answer = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
+        let error = answer["error"] as? String
+        if status == 401, error == "not paired" { throw NotPaired() }
+        guard status == 200, let started = answer["session_id"] as? String else {
+            throw StartRefused(mac: mac, reason: error ?? "the hub answered \(status)")
+        }
+        return started
+    }
+
     @discardableResult
     private static func post(_ path: String, _ body: [String: Any], timeout: TimeInterval = 10) async throws -> Data {
         guard let base = url else { throw URLError(.badURL) }
@@ -207,6 +253,21 @@ enum Switchboard {
 /// phone pairs from the hub's portal (the banner's Pair).
 struct NotPaired: LocalizedError {
     var errorDescription: String? { "Your hub hasn't paired with this iPhone" }
+}
+
+/// A Mac couldn't start a session, in words for the app's alert.
+struct StartRefused: LocalizedError {
+    let mac: String
+    let reason: String
+
+    var errorDescription: String? {
+        switch reason {
+        case "the Mac isn't linked": "\(mac) is asleep or offline."
+        case "unknown project", "unknown session": "That's no longer on \(mac)."
+        case "the Mac didn't answer": "\(mac) didn't answer in time."
+        default: reason.prefix(1).uppercased() + reason.dropFirst() + "."
+        }
+    }
 }
 
 /// The hub refused a pairing link's code: wrong, used already, or older than 10 minutes.

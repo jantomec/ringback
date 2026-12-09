@@ -14,6 +14,8 @@ struct SessionsView: View {
     let calls: CallService
     @Environment(\.scenePhase) private var scenePhase
     @State private var opened: Opened?
+    /// The sheet that starts a session on a Mac (StartSession.swift).
+    @State private var startsSession = false
 
     /// What a card opens: what its session showed you, or its details.
     enum Opened: Hashable {
@@ -26,6 +28,9 @@ struct SessionsView: View {
             ScrollView {
                 LazyVStack(spacing: 12) {
                     Banners(state: state, push: push, onCards: true)
+                    ForEach(state.starting.filter { s in !state.contacts.contains { $0.session == s.id } }) { starting in
+                        StartingCard(starting: starting) { state.starting.removeAll { $0.id == starting.id } }
+                    }
                     ForEach(state.contacts) { contact in
                         SessionCard(
                             contact: contact, waiting: state.waiting.first { $0.session == contact.session },
@@ -46,14 +51,24 @@ struct SessionsView: View {
             }
             .background(Color(.systemGroupedBackground))
             .overlay {
-                if state.contacts.isEmpty {
-                    ContentUnavailableView(
-                        "No Sessions", systemImage: "terminal",
-                        description: Text("Sessions show here while ringback is on in them. Run /ringback in a session."))
+                if state.contacts.isEmpty && state.starting.isEmpty {
+                    ContentUnavailableView {
+                        Label("No Sessions", systemImage: "terminal")
+                    } description: {
+                        Text("Sessions show here while ringback is on in them. Run /ringback in a session, or start one on a Mac.")
+                    } actions: {
+                        Button("Start a Session") { startsSession = true }
+                    }
                 }
             }
             .navigationTitle("Sessions")
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { SettingsButton(state: state) } }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Start a Session", systemImage: "plus") { startsSession = true }
+                }
+                ToolbarItem(placement: .topBarTrailing) { SettingsButton(state: state) }
+            }
+            .sheet(isPresented: $startsSession) { StartSessionSheet(state: state) }
             .refreshable { await state.refreshContacts() }
             // While it shows and the app is in front: the task ends when either stops.
             .task(id: scenePhase) {
@@ -180,15 +195,16 @@ private struct SessionCard: View {
 
 /// A project's initials on a circle in its own colour, as the Phone app shows a contact
 /// without a photo: "ringback-trial" is RT. The colour comes from the name, so it stays.
-private struct Monogram: View {
+struct Monogram: View {
     let name: String
+    var size: CGFloat = 52
     private static let colors: [Color] = [.blue, .indigo, .purple, .pink, .red, .orange, .green, .mint, .teal, .cyan, .brown]
 
     var body: some View {
         Text(initials)
-            .font(.title3.weight(.semibold))
+            .font(size < 52 ? .callout.weight(.semibold) : .title3.weight(.semibold))
             .foregroundStyle(.white)
-            .frame(width: 52, height: 52)
+            .frame(width: size, height: size)
             .background(color.gradient, in: .circle)
             .accessibilityHidden(true)
     }
@@ -206,7 +222,7 @@ private struct Monogram: View {
 }
 
 /// A card you tap: it shrinks a little while pressed.
-private struct CardStyle: ButtonStyle {
+struct CardStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.97 : 1)

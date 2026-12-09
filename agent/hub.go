@@ -315,6 +315,17 @@ func (h *hubLink) answer(request map[string]any, status int, why string) {
 	}
 }
 
+// answerWith replies to the hub's request with what it asked for.
+func (h *hubLink) answerWith(request map[string]any, fields map[string]any) {
+	reply := map[string]any{"type": "reply", "id": request["id"], "ok": true}
+	for k, v := range fields {
+		reply[k] = v
+	}
+	if err := h.send(reply); err != nil {
+		h.log("couldn't answer the hub: " + err.Error())
+	}
+}
+
 // agent answers the hub for this Mac's calls: the phone's requests, and what happens during a
 // call, which goes to the call's voice.
 type agent struct {
@@ -387,6 +398,22 @@ func (a *agent) handle(m map[string]any) {
 	case "view":
 		status, why := a.view(m)
 		a.hub.answer(m, status, why)
+	case "projects":
+		// The phone's list of what it can start here (projects.go). Asking Claude Code what
+		// runs takes a moment, and the link reads on meanwhile.
+		go a.hub.answerWith(m, map[string]any{"projects": a.calls.projects.list(a.calls.listeningNow())})
+	case "start":
+		// The phone starts a session here: a Ghostty window opens, which can take seconds.
+		go func() {
+			project, _ := m["project_id"].(string)
+			session, _ := m["session_id"].(string)
+			started, status, why := a.calls.projects.start(project, session, a.calls.listeningNow())
+			if status != 0 {
+				a.hub.answer(m, status, why)
+				return
+			}
+			a.hub.answerWith(m, map[string]any{"session_id": started})
+		}()
 	case "view_input":
 		a.viewInput(m)
 	case "view_end":
