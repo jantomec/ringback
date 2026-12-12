@@ -1512,7 +1512,8 @@ how things look):
   back as services, the node and a Mac's agent linked again within 3 s, and the node's binary
   spoke a sentence with Qwen3 and heard it back word for word with Parakeet); and the agent on
   a Mac that runs sessions, paired with a code from the hub and started as a launchd service,
-  which linked at once. A new Mac's agent had failed to keep its projects at its first save,
+  which linked at once, then updated to v0.1.1 by running its line again (restarted with the
+  mod's new version, the old binary kept, linked again within a second). A new Mac's agent had failed to keep its projects at its first save,
   before its state folder was made (it does now). Not yet: a call through them; an Intel Mac
   (each binary's Intel half hasn't run); and the portal's Status and Setup with a release's
   hub, which the hub's tests check;
