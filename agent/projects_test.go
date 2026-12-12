@@ -182,3 +182,15 @@ func TestProjectsLearnFromCalls(t *testing.T) {
 		t.Fatalf("its session: %v", s)
 	}
 }
+
+// On a new Mac the state folder isn't there yet when the agent first keeps its projects: it
+// makes it, rather than failing to keep them until a later save.
+func TestProjectsFirstSaveMakesTheFolder(t *testing.T) {
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	path := filepath.Join(t.TempDir(), "state", "ringback", "projects.json")
+	var said []string
+	newProjects(path, func(line string) { said = append(said, line) })
+	if _, err := os.Stat(path); err != nil || len(said) > 0 {
+		t.Fatalf("projects.json: %v; said %q", err, said)
+	}
+}

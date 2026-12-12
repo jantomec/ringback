@@ -123,8 +123,49 @@ You need:
 - a private network all of them reach, the phone too on mobile data: Nebula, with a lighthouse
   that relays, is the one it's tested on.
 
-[docs/setup.md](docs/setup.md) takes you through it in nine steps. Once everything is set up, a
-session calls you like this (the mod loads in every session):
+### Install
+
+On each machine, one line installs the parts it runs from the latest
+[release](https://github.com/jantomec/ringback/releases), with no copy of this repository, Go
+or a compiler:
+
+```sh
+# the always-on machine (macOS, or Linux x86-64): the hub
+curl -fsSL https://github.com/jantomec/ringback/releases/latest/download/install.sh | sh -s -- hub
+
+# the Linux machine with the NVIDIA GPU, if you have one: the speech node
+curl -fsSL https://github.com/jantomec/ringback/releases/latest/download/install.sh | sh -s -- speech
+
+# each Mac that runs Claude Code sessions: the agent, with the ringback mod
+curl -fsSL https://github.com/jantomec/ringback/releases/latest/download/install.sh | sh -s -- agent
+```
+
+One machine can take several parts at once (`sh -s -- hub speech`). Each part then needs
+setting up once, and the line says what's left:
+
+1. **The hub:** your APNs key and its address in `~/.config/ringback/hub.toml`, then
+   `~/.local/bin/ringback-hub install`, and an account for its portal
+   ([setup](docs/setup.md), steps 1 to 3).
+2. **The speech node and each Mac:** pair it with the hub. On the portal's Setup page, make a
+   pairing code and run the command it gives on that machine; then `ringback-speech install`
+   or `ringback-agent install`, as the line says (steps 4 and 5).
+3. **The iPhone app:** build it from this repository with Xcode, for your own developer
+   account, and install it on the phone (step 7); then enter the hub's address in its settings
+   and pair the phone from its banner.
+
+```sh
+git clone https://github.com/jantomec/ringback && cd ringback
+cp app/Config/Local.xcconfig.example app/Config/Local.xcconfig   # your team ID and bundle ID
+```
+
+Run the same line again to update a machine: it fetches the latest release, keeps each old
+binary as `.previous`, and restarts its services. `RINGBACK_VERSION=v0.1.0` before `sh`
+installs a given release instead. `ringback-hub version` (and `ringback-agent version`) says
+which release a part runs, and the portal's Status shows each part's.
+
+[docs/setup.md](docs/setup.md) takes you through all of it, with building each part from this
+repository instead. Once everything is set up, a session calls you like this (the mod loads in
+every session):
 
 ```sh
 claude
@@ -168,7 +209,7 @@ What each item means is under "Next" in [docs/design.md](docs/design.md).
 - [ ] A public hub, so no private network is needed
 - [ ] A hub hosted for several users, who install only the app and the Mac client
 - [ ] End-to-end encrypted calls with On-device Voice
-- [ ] Releases: the parts ready-built, one line to install or update them on a machine: v0.1.0 is out and the hub and speech node run from it; to try a call through them, and the agent from it on a Mac
+- [ ] Releases: the parts ready-built, one line to install or update them on a machine: v0.1.0 is out, and the hub, the speech node and a Mac's agent run from it; to try a call through them
 - [x] Several sessions calling in turn, with retries
 - [ ] A better On-device Voice: it works, but doesn't sound good enough yet (later)
 - [ ] On-device Voice on a weak signal (later)

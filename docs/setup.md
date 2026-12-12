@@ -62,11 +62,11 @@ A release on GitHub holds each part ready-built (`release/README.md`). On each m
 installs the parts it runs, by name: `hub`, `agent` or `speech`, or several:
 
 ```sh
-curl -fsSL https://github.com/OWNER/REPO/releases/latest/download/install.sh | sh -s -- agent
+curl -fsSL https://github.com/jantomec/ringback/releases/latest/download/install.sh | sh -s -- agent
 ```
 
-`OWNER/REPO` is this repository on GitHub. Once the hub runs, the portal's Setup page (step 3)
-shows the lines with them filled in, for the hub's own release, so the parts match. It checks
+Once the hub runs, the portal's Setup page (step 3) shows the lines for the hub's own release,
+so the parts match. It checks
 each download against the release's `SHA256SUMS` and puts the part where building it would:
 - `hub`: `~/.local/bin/ringback-hub`, and the first time the example config,
   `~/.config/ringback/hub.toml` (step 2);
@@ -96,7 +96,7 @@ From a release, on the always-on Mac, then copy your APNs key from step 1 beside
 leaves there:
 
 ```sh
-curl -fsSL https://github.com/OWNER/REPO/releases/latest/download/install.sh | sh -s -- hub
+curl -fsSL https://github.com/jantomec/ringback/releases/latest/download/install.sh | sh -s -- hub
 scp AuthKey_XYZ9876543.p8 always-on-mac:.config/ringback/   # from where you downloaded it
 ```
 
@@ -250,7 +250,7 @@ voice.
 From a release, on that machine:
 
 ```sh
-curl -fsSL https://github.com/OWNER/REPO/releases/latest/download/install.sh | sh -s -- speech
+curl -fsSL https://github.com/jantomec/ringback/releases/latest/download/install.sh | sh -s -- speech
 ```
 
 It runs the release's copy of `install.sh`, below, which builds nothing, so the machine needs
@@ -309,7 +309,7 @@ its memory before, during and after a call.
 From a release, with the mod (step 6) and Apple's renderer:
 
 ```sh
-curl -fsSL https://github.com/OWNER/REPO/releases/latest/download/install.sh | sh -s -- agent
+curl -fsSL https://github.com/jantomec/ringback/releases/latest/download/install.sh | sh -s -- agent
 ```
 
 Or build it, from a copy of this repository:

@@ -1510,10 +1510,12 @@ how things look):
   into a home folder of their own (4 s; Claude Code loaded the mod), and the hub and the speech
   node on the Linux machine that runs them, in place of builds from a checkout (6 s; both came
   back as services, the node and a Mac's agent linked again within 3 s, and the node's binary
-  spoke a sentence with Qwen3 and heard it back word for word with Parakeet). Not yet: a call
-  through them; the agent from a release on a Mac that runs sessions; an Intel Mac (each
-  binary's Intel half hasn't run); and the portal's Status and Setup with a release's hub,
-  which the hub's tests check;
+  spoke a sentence with Qwen3 and heard it back word for word with Parakeet); and the agent on
+  a Mac that runs sessions, paired with a code from the hub and started as a launchd service,
+  which linked at once. A new Mac's agent had failed to keep its projects at its first save,
+  before its state folder was made (it does now). Not yet: a call through them; an Intel Mac
+  (each binary's Intel half hasn't run); and the portal's Status and Setup with a release's
+  hub, which the hub's tests check;
 - a model's live view, through the real hub, agent and Apple's renderer on one Mac, with a
   stand-in phone decoding the video (`tools/view-check`): the first frame 0.15 s after the
   phone opens it, a turn of the camera changing the picture 0.05 s after it's sent, the
@@ -1617,8 +1619,8 @@ host unable to read their calls.
   node (Linux x86-64) on GitHub's machines and publishes them with `install.sh`: on each machine
   one line installs or updates its parts by name, with no copy of the repository, Go or a
   compiler, and starts each as a service once it's set up. Not signed: they're for your own
-  machines. v0.1.0 is out (2026-12-12), and the hub and the speech node run from it (Status);
-  left: a call through them, and the agent installed from a release on a Mac it runs on.
+  machines. v0.1.0 is out (2026-12-12), and the hub, the speech node and a Mac's agent run from
+  it (Status); left: a call through them.
 - [x] **Several sessions in turn, with retries** (checked offline, not tried on the phone).
   One queue for every Mac's calls: a second call waits for the first to end. A call you
   decline or miss tries again 5 min, 20 min, 1 h, 2½ h and 6 h after its first ring, with the

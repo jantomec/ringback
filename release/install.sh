@@ -9,7 +9,7 @@
 # Once a part is set up (the hub's config filled in, the agent or node paired), it's started
 # as a service, or restarted, with its own `install`; until then this says what's left.
 #
-#     curl -fsSL https://github.com/OWNER/REPO/releases/latest/download/install.sh | sh -s -- PART...
+#     curl -fsSL https://github.com/jantomec/ringback/releases/latest/download/install.sh | sh -s -- PART...
 #
 # RINGBACK_VERSION=v0.2.0 installs that release rather than this one; RINGBACK_FROM=DIR
 # installs from a folder that holds a release's files (SHA256SUMS and the archives), to try

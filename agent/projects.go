@@ -154,7 +154,12 @@ func (p *projects) save() {
 		return
 	}
 	data, _ := json.MarshalIndent(p.sessions, "", "  ")
-	if err := os.WriteFile(p.path, data, 0o600); err != nil {
+	// The first save, on a new Mac, comes before serve makes the state folder.
+	err := os.MkdirAll(filepath.Dir(p.path), 0o755)
+	if err == nil {
+		err = os.WriteFile(p.path, data, 0o600)
+	}
+	if err != nil {
 		p.log("can't keep the sessions you can start from the phone: " + err.Error())
 	}
 }
