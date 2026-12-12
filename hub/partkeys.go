@@ -1,7 +1,7 @@
 package main
 
 // Pairing a Mac's agent or a speech node, as a phone pairs: a one-time code made for that
-// kind of part, on the portal's Setup page or with `ringback-hub pair mac` (or `node`), which
+// kind of part, on the portal's Setup page or with `ringback-hub pair agent` (or `speech`), which
 // the part trades at /pair-link for a key of its own (`ringback-agent pair`, `ringback-speech
 // pair`). It links with that key instead of the shared token, and the hub keeps only the
 // key's hash, with the name the part paired as. Forgetting the part on the portal drops its

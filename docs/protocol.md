@@ -54,7 +54,7 @@ Version 1. A hub refuses a hello with another version.
   with its key is named as it paired, whatever its hello says.
 - A part gets its key by pairing: `POST /pair-link` with `{"code": "…", "kind": "agent" or
   "speech", "name": "…"}` trades a one-time code made for that kind (valid 10 minutes, once:
-  the portal's Setup page, or `ringback-hub pair mac` or `node`) for `{"key": "…"}` (64 hex
+  the portal's Setup page, or `ringback-hub pair agent` or `speech`) for `{"key": "…"}` (64 hex
   characters), or 403 `{"error": "pairing code not valid"}`. Pairing again under the same
   name replaces the key; forgetting the part on the portal drops it, and unpairing it there
   drops the key and closes its link.
@@ -63,8 +63,10 @@ Version 1. A hub refuses a hello with another version.
 - A message that needs an answer carries `"id": n` (an integer the sender chooses); the
   answer is `{"type": "reply", "id": n, "ok": true, …}` or
   `{"type": "reply", "id": n, "ok": false, "status": 403, "error": "unknown call"}`.
-- The opener sends `hello` first: `{"type": "hello", "version": 1, "name": "…"}`. The hub
-  answers `{"type": "welcome", "version": 1}`.
+- The opener sends `hello` first: `{"type": "hello", "version": 1, "name": "…", "release": "…"}`.
+  The hub answers `{"type": "welcome", "version": 1}`. `release` (optional) is what the part
+  was built as, a release's tag such as `v0.2.0` or the commit it was built from, which the
+  portal shows; `version` is the protocol's.
 - Either side pings every 15 s (WebSocket ping frames); a link silent for 45 s is closed. The
   opener reconnects after 1, 2, 4… up to 30 s.
 
@@ -75,7 +77,7 @@ speaking, both with the same number. Binary frames carry audio: 4 bytes of strea
 (big-endian), then for hearing the samples, for speaking 4 more bytes of piece number
 (big-endian) and then the samples. Samples are signed 16-bit little-endian, mono.
 
-Hello: `{"type": "hello", "version": 1, "name": "…", "hearing": true, "speaking": true, "whole_replies": true, "whole_turns": true}`
+Hello: `{"type": "hello", "version": 1, "name": "…", "release": "v0.2.0", "hearing": true, "speaking": true, "whole_replies": true, "whole_turns": true}`
 (`whole_replies`: its voice speaks a reply in one take; see Speaking. `whole_turns`: it writes
 down your whole turn at each pause; see Hearing).
 
@@ -116,7 +118,7 @@ The agent runs on each Mac with sessions. It keeps what its sessions need: their
 the calls they place, held or ringing or answered, what they ask, and the model for each
 call. A call's ID is its secret.
 
-Hello: `{"type": "hello", "version": 1, "name": "…"}`; the name is the Mac's, for the log.
+Hello: `{"type": "hello", "version": 1, "name": "…", "release": "v0.2.0"}`; the name is the Mac's, for the log.
 
 ### Sessions and calls
 

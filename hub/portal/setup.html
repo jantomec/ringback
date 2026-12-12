@@ -17,9 +17,14 @@
     <div><h2>Speech node</h2><p>The GPU computer that hears and speaks calls, on Linux with an NVIDIA GPU. <span class="state{{if .Node.Done}} done{{end}}">{{.Node.Status}}</span></p></div>
   </div>
   <div class="group pad">
+    {{- if .SpeechInstall}}
+    <div class="step"><span class="n">1</span><p>On that machine, install it from this hub's release, into <code>~/ringback-speech</code> (2.7 GB to download). The same line updates it later.</p></div>
+    <pre class="code">{{.SpeechInstall}}</pre>
+    {{- else}}
     <div class="step"><span class="n">1</span><p>On that machine, with a copy of the repository, install it (2.7 GB to download) and build it:</p></div>
     <pre class="code">speech/install.sh
 speech/build.sh</pre>
+    {{- end}}
     <div class="step"><span class="n">2</span><p>Pair it with the hub: make a one-time code, then run the command it gives on that machine. It writes the hub's address and the node's own key into <code>~/ringback-speech/speech.toml</code>.</p></div>
     {{- template "pair-part" (pairPart $.CSRF . "speech")}}
     {{- if .SpeechSet}}
@@ -42,10 +47,15 @@ journalctl --user -u ringback-speech -f      # its log</pre>
     <div><h2>Mac</h2><p>A Mac whose Claude Code sessions call you. <span class="state{{if .Mac.Done}} done{{end}}">{{.Mac.Status}}</span></p></div>
   </div>
   <div class="group pad">
+    {{- if .AgentInstall}}
+    <div class="step"><span class="n">1</span><p>On the Mac, install the agent from this hub's release, with the ringback mod, which every Claude Code session then loads (<code>~/.claude/skills/ringback</code>). The same line updates them later.</p></div>
+    <pre class="code">{{.AgentInstall}}</pre>
+    {{- else}}
     <div class="step"><span class="n">1</span><p>On the Mac, from the repository, build the agent and copy its config:</p></div>
     <pre class="code">mkdir -p ~/.local/bin ~/.config/ringback
 (cd agent &amp;&amp; go build -o ~/.local/bin/ringback-agent .)
 cp agent/agent.example.toml ~/.config/ringback/agent.toml</pre>
+    {{- end}}
     <div class="step"><span class="n">2</span><p>Pair it with the hub: make a one-time code, then run the command it gives on the Mac. It writes the hub's address and the Mac's own key into <code>~/.config/ringback/agent.toml</code>.</p></div>
     {{- template "pair-part" (pairPart $.CSRF . "agent")}}
     {{- if .AgentSet}}
@@ -58,8 +68,12 @@ token = "<span class="secret" data-secret="{{.AgentToken}}">••••••�
     {{- end}}
     <div class="step"><span class="n">3</span><p>Install it as a service, from a terminal where <code>claude</code> runs: it starts now, at login, and again whenever it stops. It links to the hub and shows on the status page's map, with its sessions.</p></div>
     <pre class="code">~/.local/bin/ringback-agent install</pre>
+    {{- if .AgentInstall}}
+    <div class="step"><span class="n">4</span><p>In a Claude Code session, <code>/ringback</code> turns calling on.</p></div>
+    {{- else}}
     <div class="step"><span class="n">4</span><p>Load the ringback mod in Claude Code, for every session, in <code>~/.claude/settings.json</code>; then <code>/ringback</code> in a session turns calling on:</p></div>
     <pre class="code">{ "env": { "CLAUDE_CODE_PLUGIN_DIRS": "/path/to/ringback/mod" } }</pre>
+    {{- end}}
   </div>
 </section>
 
@@ -138,7 +152,7 @@ key_file = "~/.config/ringback/AuthKey_XYZ9876543.p8"</pre>
       <pre class="code">{{.View.PairCommand}}</pre>
       <div class="actions"><button type="button" class="btn" data-copy>Copy</button></div>
     </div>
-    <p class="foot">It works once, until {{.View.PairUntil}}. On the hub's machine, <code>ringback-hub pair {{if eq .Kind "speech"}}node{{else}}mac{{end}}</code> makes one too.</p>
+    <p class="foot">It works once, until {{.View.PairUntil}}. On the hub's machine, <code>ringback-hub pair {{.Kind}}</code> makes one too.</p>
     {{- else}}
     <form method="post" action="/portal/pair-part">
       <input type="hidden" name="csrf" value="{{.CSRF}}">

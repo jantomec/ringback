@@ -24,6 +24,9 @@ parts talk to each other.
   OpenUSD's Storm (`ringback-render`), or on a Mac without it, Apple's fallback.
 - `mod/` (TypeScript): the Claude Code mod in each session. `/ringback`, the call briefing,
   and putting permissions and questions to the call.
+- `release/`: releases. A tag `v*` builds each part on GitHub (`.github/workflows/release.yml`,
+  `release/pack.sh`) and publishes it with `release/install.sh`, which installs or updates a
+  machine's parts with one line (`release/README.md`).
 - `tools/`: checks and measurements, each with a README. The Python ones run in the tools'
   environment (`uv run --project tools ...`); the stand-in phone the call checks use is
   `tools/stand-in-phone`.
@@ -85,6 +88,8 @@ What it needs to run is under "You need" in `docs/setup.md`.
 - Git: commit often, on `main`, without waiting to be asked; push when several commits have
   stacked up or a feature is built. Use a branch only for a change suspected of breaking
   other parts, so `main` keeps a working version until the change is ready; then merge it
-  fast-forward and delete the branch.
+  fast-forward and delete the branch. When a pushed feature is built, tag a release (`git tag
+  vX.Y.Z && git push origin vX.Y.Z`), the next number after the last tag: the patch for a fix,
+  the minor for a feature.
 - Installing on the phone over the network needs it unlocked and on the same Wi-Fi as the
   Mac. Ask the user for that before installing, and for the test setup before a test call.

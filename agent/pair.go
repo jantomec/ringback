@@ -1,7 +1,7 @@
 package main
 
 // Pairing this Mac with the hub: `ringback-agent pair HUB CODE` trades a one-time code, from the
-// hub's portal (Setup) or `ringback-hub pair mac`, for this Mac's own key, and writes the hub's
+// hub's portal (Setup) or `ringback-hub pair agent`, for this Mac's own key, and writes the hub's
 // address and the key into agent.toml. The agent then links with the key instead of the hub's
 // shared token ("Security" in docs/design.md).
 

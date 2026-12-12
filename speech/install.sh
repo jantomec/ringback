@@ -3,7 +3,14 @@
 # prebuilt GPU build, the NVIDIA libraries it needs (from their PyPI wheels), ONNX Runtime's
 # headers, the models, espeak-ng and, if the machine has no Go, a Go toolchain; then env.sh and
 # speech.toml. Next: speech/build.sh DIR, the hub and token in DIR/speech.toml, and run.
-# Usage: speech/install.sh [DIR]   (default: ~/ringback-speech)
+# Usage: speech/install.sh [--for-build] [DIR]   (default: ~/ringback-speech)
+#
+# From a release (this script in a release's archive, beside a ready-built ringback-speech and
+# no source: no go.mod beside it), nothing is built on the machine, so it fetches neither Go nor
+# ONNX Runtime's headers; the release's install.sh puts the binary in DIR/bin. With
+# --for-build, as a release's build runs it on a machine with no GPU, it fetches only what
+# build.sh needs (sherpa-onnx, ONNX Runtime's headers and, if needed, Go), without checking the
+# GPU.
 #
 # Each download is checked against its pinned SHA-256, and each part of DIR against the
 # SHA-256 of its files (a folder's: of `sha256sum` of its files, sorted by path), pinned from
@@ -17,28 +24,37 @@ set -eu
 die() { echo "$*" >&2; exit 1; }
 # atleast A B: whether version A is B or later
 atleast() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -n 1)" = "$2" ]; }
+for_build=
+if [ "${1:-}" = --for-build ]; then
+    for_build=1
+    shift
+fi
+SRC=$(cd "$(dirname "$0")" && pwd)
+from_release=
+[ -f "$SRC/go.mod" ] || from_release=1
 
 # The wrong machine: sherpa-onnx's GPU build and NVIDIA's wheels are for x86-64 Linux, and
 # their CUDA 13 needs a driver of the 580 series or later (13.x minor version compatibility)
 # and a GPU of compute capability 7.5 (Turing) or later.
 [ "$(uname -s)" = Linux ] && [ "$(uname -m)" = x86_64 ] ||
     die "This is $(uname -s) on $(uname -m); the speech node's install is for Linux on x86-64."
-driver=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | head -n 1) || true
-[ -n "$driver" ] || die "No NVIDIA driver: nvidia-smi isn't there or finds no GPU. The speech node
+if [ -z "$for_build" ]; then
+    driver=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | head -n 1) || true
+    [ -n "$driver" ] || die "No NVIDIA driver: nvidia-smi isn't there or finds no GPU. The speech node
 needs an NVIDIA GPU and its driver, 580 or later (for CUDA 13)."
-atleast "$driver" 580 || die "The NVIDIA driver is $driver; CUDA 13 needs 580 or later."
-cap=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -n 1) || true
-[ -z "$cap" ] || atleast "$cap" 7.5 ||
-    die "The GPU's compute capability is $cap; CUDA 13 and cuDNN 9 need 7.5 (Turing) or later."
-atleast "$driver" 610.43.02 || echo "Note: driver $driver is older than CUDA 13.3's (610.43.02), \
+    atleast "$driver" 580 || die "The NVIDIA driver is $driver; CUDA 13 needs 580 or later."
+    cap=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -n 1) || true
+    [ -z "$cap" ] || atleast "$cap" 7.5 ||
+        die "The GPU's compute capability is $cap; CUDA 13 and cuDNN 9 need 7.5 (Turing) or later."
+    atleast "$driver" 610.43.02 || echo "Note: driver $driver is older than CUDA 13.3's (610.43.02), \
 whose libraries these are. CUDA 13's minor version compatibility should cover that, but it's \
 untried: if the node can't use the GPU, update the driver."
+fi
 missing=
 for t in tar bzip2 gzip unzip sha256sum; do command -v $t >/dev/null || missing="$missing $t"; done
 command -v curl >/dev/null || command -v wget >/dev/null || missing="$missing curl"
 [ -z "$missing" ] || die "Missing:$missing."
 
-SRC=$(cd "$(dirname "$0")" && pwd)
 DIR=${1:-$HOME/ringback-speech}
 # DIR is new, empty or an install directory (which has env.sh, written first), so the parts
 # this replaces are never someone else's lib/ or go/.
@@ -268,15 +284,20 @@ golang() {
     mv "$S/x/go" "$S/out"
 }
 
-# Go only if there's none on PATH as recent as go.mod asks (build.sh builds with GOTOOLCHAIN=local)
-need=$(sed -n 's/^go //p' "$SRC/go.mod")
-have=$(go env GOVERSION 2>/dev/null | sed 's/^go//') || true
+# Go only to build, and only if there's none on PATH as recent as go.mod asks (build.sh
+# builds with GOTOOLCHAIN=local)
 path_go=
-if [ -n "$have" ] && atleast "$have" "$need"; then
-    echo "go: not needed, Go $have is on PATH"
+if [ -n "$from_release" ]; then
     path_go=1
-elif [ -n "$have" ]; then
-    echo "go: Go $have on PATH is older than go.mod's $need, so DIR/go gets one"
+else
+    need=$(sed -n 's/^go //p' "$SRC/go.mod")
+    have=$(go env GOVERSION 2>/dev/null | sed 's/^go//') || true
+    if [ -n "$have" ] && atleast "$have" "$need"; then
+        echo "go: not needed, Go $have is on PATH"
+        path_go=1
+    elif [ -n "$have" ]; then
+        echo "go: Go $have on PATH is older than go.mod's $need, so DIR/go gets one"
+    fi
 fi
 
 pids=
@@ -286,22 +307,33 @@ run() {
 }
 [ -n "$path_go" ] || run golang go a8550277699804dbd67c7b3c30597e15390fd510a63aef4e63d885a8ca2a4992
 run sherpa sherpa-onnx 1743ff6b6ec6cd5e5c77441352a19c88dc6d7ff8e5203837bf82c7b077ffbc78
-run nvidia lib 94be81f4c3ef6781fa85e1486441b93e321a2985741a3c31204f64380eca23bd
-run onnxruntime onnxruntime 37dd398c4a0b5e5fd358cb422d7005397f50095ba86f0cb2292e2971a98ff8ce
-run silero models/silero-vad-v5.onnx 1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3
-run smart_turn models/smart-turn-v3.2-cpu.onnx 2bb026316b14a660486a75b1733cd3fbab8c2fd0314dc9af7be49f8cca967e4f
-run parakeet models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-fp16 d6d81613333b9ffce59a0aa8b23e6cb73fc9b13ec17c71ba5be235bd1a17b5e3
-run kokoro models/kokoro-multi-lang-v1_0 c09c6b5d6a5b3ef3ad821763864f5ef74abbf36486555836dc7311dd010eebac
-run espeak espeak-ng 896ed05b4121b88550415cc5340e70c3e77d871c09d846bebb726dacc3a7b74e
-run audiocpp audiocpp c6dc1546aee9d312dec0fc2b5301def92e5b4e9e5977be1194923aecdcfbb047
-run qwen3 models/qwen3-tts-12hz-1.7b-base-q8_0.gguf 92641a8022d521efd79a5db45e952589b3f2b781680f9abfcf26f075d37b86c6
-run voices voices 72cc84b965ed8c901788d2248a923d6c723ba2ac8076f646ddc31589158011f8
+# ONNX Runtime's headers only to build (its library comes in sherpa-onnx's archive)
+[ -n "$from_release" ] ||
+    run onnxruntime onnxruntime 37dd398c4a0b5e5fd358cb422d7005397f50095ba86f0cb2292e2971a98ff8ce
+if [ -z "$for_build" ]; then
+    run nvidia lib 94be81f4c3ef6781fa85e1486441b93e321a2985741a3c31204f64380eca23bd
+    run silero models/silero-vad-v5.onnx 1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3
+    run smart_turn models/smart-turn-v3.2-cpu.onnx 2bb026316b14a660486a75b1733cd3fbab8c2fd0314dc9af7be49f8cca967e4f
+    run parakeet models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-fp16 d6d81613333b9ffce59a0aa8b23e6cb73fc9b13ec17c71ba5be235bd1a17b5e3
+    run kokoro models/kokoro-multi-lang-v1_0 c09c6b5d6a5b3ef3ad821763864f5ef74abbf36486555836dc7311dd010eebac
+    run espeak espeak-ng 896ed05b4121b88550415cc5340e70c3e77d871c09d846bebb726dacc3a7b74e
+    run audiocpp audiocpp c6dc1546aee9d312dec0fc2b5301def92e5b4e9e5977be1194923aecdcfbb047
+    run qwen3 models/qwen3-tts-12hz-1.7b-base-q8_0.gguf 92641a8022d521efd79a5db45e952589b3f2b781680f9abfcf26f075d37b86c6
+    run voices voices 72cc84b965ed8c901788d2248a923d6c723ba2ac8076f646ddc31589158011f8
+fi
 ok=1
 for p in $pids; do wait "$p" || ok=; done
 [ -n "$ok" ] || die "Some parts failed (above). What was fetched is in $DL; run install.sh again."
 rm -rf "$DL"
 
-echo "$DIR is ready, in $(($(date +%s) - start)) s. Next:"
+if [ -n "$for_build" ]; then
+    echo "$DIR has what building needs, in $(($(date +%s) - start)) s. Next: $SRC/build.sh $DIR"
+    exit
+fi
+echo "$DIR is ready, in $(($(date +%s) - start)) s."
+# A release's install.sh says what's next itself.
+[ -z "$from_release" ] || exit 0
+echo "Next:"
 echo "  $SRC/build.sh $DIR"
 [ "${toml:-}" != new ] || echo "  set hub and token in $DIR/speech.toml (from speech.example.toml)"
 echo "  $DIR/bin/ringback-speech install   # a service: now, at boot, and whenever it stops"

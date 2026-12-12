@@ -171,7 +171,7 @@ func TestPortalPairPart(t *testing.T) {
 	status, _, page := b.post("/portal/pair-part", url.Values{"csrf": {csrf}, "kind": {"agent"}})
 	m := partCommandLine.FindStringSubmatch(page)
 	if status != http.StatusOK || m == nil || strings.Count(page, `action="/portal/pair-part"`) != 1 ||
-		!strings.Contains(page, "ringback-hub pair mac</code> makes one too") {
+		!strings.Contains(page, "ringback-hub pair agent</code> makes one too") {
 		t.Fatalf("the Mac's button: %d\n%s", status, page)
 	}
 	if _, err := pairPartWith(m[1], "agent", "build-mac"); err != nil {

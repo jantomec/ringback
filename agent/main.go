@@ -22,7 +22,7 @@ import (
 )
 
 const usage = `usage: ringback-agent install | uninstall | serve [--socket PATH] [--config PATH]
-       | pair HUB CODE | mcp SOCKET [TOOL...]
+       | pair HUB CODE | mcp SOCKET [TOOL...] | version
 
   install  run the agent as a service (a launchd agent), with the default socket and
            config: now, at login, and again whenever it stops; again after updating the
@@ -39,10 +39,11 @@ const usage = `usage: ringback-agent install | uninstall | serve [--socket PATH]
                                      local host name, as set in Sharing; elsewhere its
                                      host name)
   pair     pair this Mac with the hub, with a one-time code from its portal (Setup) or
-           ringback-hub pair mac: writes the hub's address and this Mac's key into the
+           ringback-hub pair agent: writes the hub's address and this Mac's key into the
            config, making it if there's none
   mcp      the voice's tools for Claude Code, relayed to the call over SOCKET (the model
-           starts it)`
+           starts it)
+  version  print the release the agent was built as, or the commit it was built from`
 
 func main() {
 	args := os.Args[1:]
@@ -63,6 +64,8 @@ func main() {
 		pairMac(args[1], args[2])
 	case "mcp":
 		os.Exit(mcpMain(args[1:], os.Stdin, os.Stdout))
+	case "version":
+		fmt.Println(or(release(), "unknown"))
 	case "-h", "--help":
 		fmt.Println(usage)
 	default:

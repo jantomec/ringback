@@ -1,0 +1,79 @@
+# A release (release/README.md). On a tag v*, each part is built on the kind of machine it's
+# for (release/pack.sh), and the archives, their SHA256SUMS and install.sh are published as the
+# tag's release; a tag with a hyphen, such as v0.2.0-rc.1, is a pre-release, which
+# install.sh's latest skips. Run by hand, it builds the archives and keeps them with the run,
+# without publishing.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+  RELEASE_REPO: ${{ github.repository }}
+
+jobs:
+  macos:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: hub/go.mod
+          cache: false
+      - run: release/pack.sh hub dist
+      - run: release/pack.sh agent dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          path: dist/*
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: hub/go.mod
+          cache: false
+      - run: release/pack.sh hub dist
+      - run: release/pack.sh speech dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [macos, linux]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: install.sh, with this release's repository and tag, and SHA256SUMS
+        run: |
+          sed -e "s|^repo=.*|repo=$RELEASE_REPO|" -e "s|^release=.*|release=$VERSION|" \
+            release/install.sh > dist/install.sh
+          grep -q "^repo=$RELEASE_REPO\$" dist/install.sh
+          grep -q "^release=$VERSION\$" dist/install.sh
+          cd dist && sha256sum ringback-*.tar.gz install.sh > SHA256SUMS && cat SHA256SUMS
+      - name: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pre=
+          case $VERSION in *-*) pre=--prerelease ;; esac
+          gh release create "$VERSION" dist/* --repo "$RELEASE_REPO" --verify-tag \
+            --title "$VERSION" --generate-notes $pre

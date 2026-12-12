@@ -111,6 +111,14 @@ func linkedBy(l *link) string {
 	return ", with the hub's token"
 }
 
+// builtAs says what a part was built as, for its status, when its hello said.
+func builtAs(l *link) string {
+	if words := releaseWords(l.release); words != "" {
+		return "; " + words
+	}
+	return ""
+}
+
 type sessionView struct{ Project, Subject, Mac, Since string }
 
 type liveView struct {
@@ -134,6 +142,7 @@ type statusView struct {
 	Problems                     []problemView
 	Hold                         holdView
 	Model                        string // the model for conversation, set in the app
+	Release                      string // what the hub was built as (releaseWords)
 	Wide, Narrow                 mapView
 	Live                         []liveView
 	Waiting                      []waitingView
@@ -151,7 +160,7 @@ const heardWithin = 2 * time.Hour
 const onDevice = "On‑device"
 
 func statusData() statusView {
-	v := statusView{PrivateHub: privateHub(loadConfig()), Model: modelLine()}
+	v := statusView{PrivateHub: privateHub(loadConfig()), Model: modelLine(), Release: releaseWords(release())}
 	registryMu.Lock()
 	nodeLinks := make([]*link, 0, len(nodes))
 	for l := range nodes {
@@ -255,7 +264,7 @@ func statusData() statusView {
 		if len(a.sessions) == 0 {
 			count = "No sessions"
 		}
-		v.Macs = append(v.Macs, partView{Kind: "agent", Name: a.l.name, State: "working", Status: "Linked " + since(a.l.since) + linkedBy(a.l),
+		v.Macs = append(v.Macs, partView{Kind: "agent", Name: a.l.name, State: "working", Status: "Linked " + since(a.l.since) + linkedBy(a.l) + builtAs(a.l),
 			Paired: a.l.byKey})
 		part := mapPart{Kind: "mac", State: "working", Name: a.l.name, Sub: count, Wire: "working"}
 		if word := liveMacs[a.l.name]; word != "" {
@@ -284,7 +293,7 @@ func statusData() statusView {
 		if loaded, at := l.models(); loaded {
 			status = "Linked " + since(l.since) + ". Models loaded " + since(at)
 		}
-		v.Nodes = append(v.Nodes, partView{Kind: "speech", Name: l.name, State: "working", Status: status + linkedBy(l), Paired: l.byKey})
+		v.Nodes = append(v.Nodes, partView{Kind: "speech", Name: l.name, State: "working", Status: status + linkedBy(l) + builtAs(l), Paired: l.byKey})
 		part := mapPart{Kind: "node", State: "working", Name: l.name, Sub: "Ready", Wire: "working"}
 		if word := liveNodes[l.name]; word != "" {
 			part.Live, part.WireLive = true, true

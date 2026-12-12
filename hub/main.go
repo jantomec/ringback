@@ -13,7 +13,7 @@ import (
 )
 
 const usage = `usage: ringback-hub install | uninstall | serve | ring [--project NAME] [--subject TEXT]
-       | check | devices | pair [mac | node] | portal-user NAME
+       | check | devices | pair [agent | speech] | portal-user NAME | version
 
   install  run the hub as a service (a launchd agent on macOS, a systemd user service on
            Linux): now, at login or boot, and again whenever it stops; again after updating
@@ -29,11 +29,12 @@ const usage = `usage: ringback-hub install | uninstall | serve | ring [--project
   devices  list the phones, whether each has paired, when it last checked in, its work
            hours and its hold switch
   pair     print a one-time link that pairs a phone, valid 10 min: open it on the phone
-           (the portal's Pair this phone does the same); with mac or node, the command
-           that pairs a Mac's agent or a speech node, run there (as the portal's Setup)
+           (the portal's Pair this phone does the same); with agent or speech, the
+           command that pairs an agent or a speech node, run there (as the portal's Setup)
   portal-user NAME
            make the account for the hub's portal (/portal/ on its address), or replace
-           it: asks for its password and prints the setup key for an authenticator app`
+           it: asks for its password and prints the setup key for an authenticator app
+  version  print the release the hub was built as, or the commit it was built from`
 
 func main() {
 	args := os.Args[1:]
@@ -72,7 +73,8 @@ func main() {
 			fmt.Println(line)
 		}
 	case "pair":
-		kind := map[string]string{"mac": "agent", "node": "speech"}[strings.Join(args[1:], " ")]
+		// mac and node are the older words for agent and speech.
+		kind := map[string]string{"agent": "agent", "speech": "speech", "mac": "agent", "node": "speech"}[strings.Join(args[1:], " ")]
 		if len(args) > 2 || (len(args) == 2 && kind == "") {
 			fail(usage)
 		}
@@ -103,6 +105,8 @@ func main() {
 			fail(usage)
 		}
 		createPortalUser(args[1])
+	case "version":
+		fmt.Println(orDefault(release(), "unknown"))
 	case "-h", "--help":
 		fmt.Println(usage)
 	default:

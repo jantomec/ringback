@@ -24,6 +24,9 @@
   {{- end}}
   <p class="detail">{{.Detail}}</p>
   <p class="detail">Default model for conversation: {{.Model}}</p>
+  {{- with .Release}}
+  <p class="detail">This hub: {{.}}</p>
+  {{- end}}
   {{- if .Problems}}
   <ul class="problems">
     {{- range .Problems}}

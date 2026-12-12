@@ -142,7 +142,7 @@ func (h *hubLink) connect(ctx context.Context) (bool, error) {
 	}
 	defer conn.CloseNow()
 	conn.SetReadLimit(1 << 20)
-	hello, _ := json.Marshal(map[string]any{"type": "hello", "version": protocolVersion, "name": h.name})
+	hello, _ := json.Marshal(map[string]any{"type": "hello", "version": protocolVersion, "name": h.name, "release": release()})
 	greet, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	if err := conn.Write(greet, websocket.MessageText, hello); err != nil {

@@ -39,6 +39,7 @@ days_ago() { date -u -v-"$1"d +%Y-%m-%dT%H:%M:%SZ 2> /dev/null || date -u -d "$1
 
 HOME="$home" "$bin" serve > "$home/log" 2>&1 &
 server=$!
+check "version: a release, or the commit it was built from" yes "$(yes_if has "$("$bin" version)" '^(v[0-9]|[0-9a-f]{7}(\+changes)?$)')"
 check "GET /register is refused" 405 "$(status "$url/register")"
 check "unknown path" 404 "$(status -d '{}' "$url/nope")"
 check "no calls over plain HTTP: /call is 404" 404 "$(status -d '{"project": "demo", "call_id": "0123456789abcdef0123"}' "$url/call")"
@@ -421,15 +422,16 @@ check "TLS: /ping over HTTPS" 200 "$(status --cacert "$tls/first.pem" "$tls_url/
 check "TLS: a certificate it doesn't trust fails" 000 "$(curl -s -o /dev/null -w '%{http_code}' "$tls_url/ping")"
 check "TLS: plain HTTP on its port is refused" 400 "$(status "http://127.0.0.1:18790/ping")"
 check "TLS: the agent link without a token gets 401" 401 "$(status --cacert "$tls/first.pem" "$tls_url/agent")"
-# Pairing a Mac, over TLS: the command `pair mac` prints carries a code the running hub takes
+# Pairing an agent, over TLS: the command `pair agent` prints carries a code the running hub takes
 # once, for a key the agent link opens with, as the token's does.
+# (`pair node`, below, is the older word for `pair speech`.)
 upgrade() {  # the link's status with a key or token: 101 is opened
     curl -s -o /dev/null -w '%{http_code}' --max-time 2 --cacert "$tls/first.pem" -H 'Connection: Upgrade' \
         -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' \
         -H "Authorization: Bearer $1" "$tls_url/agent" || true
 }
-pairing=$(HOME="$home" "$bin" pair mac)
-check "pair mac: the command to run on the Mac" yes "$(yes_if has "$pairing" "^~/\.local/bin/ringback-agent pair $tls_url [A-Za-z0-9_-]{43}$")"
+pairing=$(HOME="$home" "$bin" pair agent)
+check "pair agent: the command to run on the Mac" yes "$(yes_if has "$pairing" "^~/\.local/bin/ringback-agent pair $tls_url [A-Za-z0-9_-]{43}$")"
 code=$(printf '%s\n' "$pairing" | tail -1 | awk '{print $4}')
 as_mac=$(printf '{"code": "%s", "kind": "agent", "name": "smoke-mac"}' "$code")
 paired=$(body --cacert "$tls/first.pem" -d "$as_mac" "$tls_url/pair-link")

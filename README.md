@@ -114,8 +114,9 @@ You need:
   5.5 GB of RAM during calls, next to nothing between them, and 8.2 GB on disk. It's optional: without one,
   the iPhone hears and speaks calls itself, and gets more of your words wrong;
 - Claude Code on each Mac that runs sessions, on a Claude subscription that includes Opus;
-- a Mac with Xcode, and Go, CMake, XcodeGen and pkg-config from Homebrew, to build the app, the
-  hub and the agent; Go and a copy of this repository on each Mac that runs sessions;
+- a Mac with Xcode and XcodeGen, to build the app. The hub, the speech node and each Mac's
+  agent install from a release, one line on each machine, with no copy of this repository; or
+  build them, with Go, CMake and pkg-config from Homebrew;
 - an iPhone on iOS 26 or later, and a paid Apple Developer account, for VoIP pushes;
 - to show you 3D models, nothing more on a Mac: Apple's own renderer is the fallback, and
   OpenUSD's, which opens more and renders better, is optional ([render/README.md](render/README.md));
@@ -123,10 +124,10 @@ You need:
   that relays, is the one it's tested on.
 
 [docs/setup.md](docs/setup.md) takes you through it in nine steps. Once everything is set up, a
-session calls you like this:
+session calls you like this (the mod loads in every session):
 
 ```sh
-claude --plugin-dir path/to/ringback/mod
+claude
 > /ringback
 ```
 
@@ -167,7 +168,7 @@ What each item means is under "Next" in [docs/design.md](docs/design.md).
 - [ ] A public hub, so no private network is needed
 - [ ] A hub hosted for several users, who install only the app and the Mac client
 - [ ] End-to-end encrypted calls with On-device Voice
-- [ ] The Mac client as a package
+- [ ] Releases: the parts ready-built, one line to install or update them on a machine: built, to publish and try
 - [x] Several sessions calling in turn, with retries
 - [ ] A better On-device Voice: it works, but doesn't sound good enough yet (later)
 - [ ] On-device Voice on a weak signal (later)
@@ -205,6 +206,7 @@ What each item means is under "Next" in [docs/design.md](docs/design.md).
 | `agent/` | The agent (Go): each Mac's sessions, and the call's model through Claude Code |
 | `render/` | The 3D renderers (C++, Swift): a model a session shows you, rendered on its computer |
 | `tools/` | The checks and measurements behind the design, each with a README |
+| `release/` | Releases: what builds each part's archive, and the installer ([release/README.md](release/README.md)) |
 | `docs/` | The design, the protocol between the parts, the setup guide, and the images here |
 
 Before every commit, these show that everything builds and passes its offline checks, in about

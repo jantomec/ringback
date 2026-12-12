@@ -719,7 +719,10 @@ type setupView struct {
 	PairKind, PairCommand, PairUntil             string
 	Config, SpeechToken, AgentToken, PushProblem string
 	SpeechSet, AgentSet                          bool
-	Node, Mac, Phone, Push                       setupPart
+	// The lines that install a speech node or an agent from the hub's own release, or "" for a
+	// hub built from a copy of the repository (installCommand).
+	SpeechInstall, AgentInstall string
+	Node, Mac, Phone, Push      setupPart
 	// The portal's passkeys, or why there can be none (portal_passkeys.go).
 	Passkeys   []passkeyView
 	PasskeyWhy string
@@ -754,7 +757,8 @@ func setupData() setupView {
 		macs = append(macs, fmt.Sprint(mac["name"]))
 	}
 	v := setupView{Config: shown, SpeechToken: config["tokens.speech"], AgentToken: config["tokens.agent"],
-		SpeechSet: set(config["tokens.speech"]), AgentSet: set(config["tokens.agent"]), PrivateHub: privateHub(config)}
+		SpeechSet: set(config["tokens.speech"]), AgentSet: set(config["tokens.agent"]), PrivateHub: privateHub(config),
+		SpeechInstall: installCommand("speech"), AgentInstall: installCommand("agent")}
 	// At the listen address, the shortest they can be; otherwise the hub's URL, which the
 	// agent turns into its link's.
 	v.PhoneHub, v.AgentHub, v.SpeechHub = config["listen"], config["listen"], "ws://"+config["listen"]+"/speech"

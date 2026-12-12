@@ -1010,7 +1010,7 @@ The private network is the outer wall: anything on it can reach the hub. Inside 
   token in `hub.toml` (`[tokens]`, optional), sent as `Authorization: Bearer`; anything else
   gets 401.
 - **Macs and speech nodes pair** as the phone does: the portal's Setup page, or
-  `ringback-hub pair mac` (or `node`), makes a one-time code for that kind of part (32 random
+  `ringback-hub pair agent` (or `speech`), makes a one-time code for that kind of part (32 random
   bytes, valid 10 minutes, kept only as a hash), and `ringback-agent pair` or `ringback-speech
   pair` run there trades it at `/pair-link` for the part's own key (32 random bytes), written
   into its config, readable only by you; the hub keeps only the key's SHA-256, by the name it
@@ -1250,6 +1250,25 @@ with a certificate, or a private certificate authority installed on each device 
   WebRTC client that takes the audio session over clashes with CallKit.
 - **One hold for the whole hub,** not a pause on a speech node: with a node paused, the
   phone's own voice would still take calls.
+
+**Installing**
+- **Releases on GitHub,** built by its Actions from a tag, each part on the kind of machine it's
+  for (`release/README.md`), so a machine needs only `curl` and `tar`, not Go, a compiler or a
+  copy of the repository: one line installs or updates its parts. Turned down for now: a
+  Homebrew tap (a second repository to keep up) and Developer ID signing with notarization: the
+  parts are for your own machines, and macOS quarantines only what a browser or another app
+  downloads, not `curl`. The app can't come in a release: the hub's APNs key works only for an
+  app of the same developer team, so it's built with your own account.
+- **Parts named for what they are** (`hub`, `agent`, `speech`, as the code names them), not
+  for the machine, so one machine can hold several, and another system or processor is only
+  another build.
+- **The mod in `~/.claude/skills/ringback`,** where Claude Code loads a plugin in every session
+  and reloads it when its files change, from the agent's archive, so the two always match.
+  Turned down: adding it to `CLAUDE_CODE_PLUGIN_DIRS`, which means editing `settings.json` from
+  a shell script, and a plugin marketplace, which would update the mod apart from the agent.
+- **Each part says what it was built as,** a release's tag or the commit, in `version` and in
+  its hello, and the portal shows it, so parts from different releases are plain to see; the
+  portal's Setup gives the line that installs the hub's own release.
 
 ## Limits and risks
 
@@ -1584,8 +1603,12 @@ host unable to read their calls.
   agent, and the hub's log would lose the words it keeps now. The model still runs through
   Anthropic, as it does now. With a speech node it can't be end to end: the node has to hear
   you.
-- [ ] **The Mac client as a package:** a signed, ready-built agent and mod that a user
-  installs without Go or a copy of this repository, set up as a service from the start.
+- [ ] **Releases: the parts ready-built** (Installing, `release/README.md`). A tag builds the
+  hub (macOS, Linux x86-64), the agent with the mod and Apple's renderer (macOS) and the speech
+  node (Linux x86-64) on GitHub's machines and publishes them with `install.sh`: on each machine
+  one line installs or updates its parts by name, with no copy of the repository, Go or a
+  compiler, and starts each as a service once it's set up. Not signed: they're for your own
+  machines. Built; left: the first release, and installing from it on the machines.
 - [x] **Several sessions in turn, with retries** (checked offline, not tried on the phone).
   One queue for every Mac's calls: a second call waits for the first to end. A call you
   decline or miss tries again 5 min, 20 min, 1 h, 2½ h and 6 h after its first ring, with the

@@ -24,6 +24,7 @@ const protocolVersion = 1
 // link is one open WebSocket, an agent's or a speech node's.
 type link struct {
 	kind, name string
+	release    string // what the part was built as, as its hello says (releaseWords)
 	ws         *websocket.Conn
 	ctx        context.Context
 	cancel     context.CancelFunc
@@ -142,6 +143,7 @@ func acceptLink(w http.ResponseWriter, r *http.Request, kind string, opened func
 		return
 	}
 	l.name = orDefault(str(hello, "name"), kind)
+	l.release = str(hello, "release")
 	l.wholeReplies = hello["whole_replies"] == true
 	l.wholeTurns = hello["whole_turns"] == true
 	if byKey {

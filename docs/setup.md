@@ -13,14 +13,18 @@ the app on your phone:
 | **app** | your iPhone | rings like a phone call, and lists your calls and sessions |
 
 The speech node and the agents dial out to the hub, and the phone reaches only the hub. The
-steps below set them up in that order. Commands run from the repository's folder, unless they
-say where else. Replace the example addresses (`10.0.0.1` for the hub) with your own.
+steps below set them up in that order. The hub, the speech node and the agent, with the mod,
+install from a release, with one line on each machine and no copy of this repository ("From a
+release", below); or build them from the repository, as each step also says. The app is built
+from the repository, with Xcode (step 7). Commands that build run from the repository's folder.
+Replace the example addresses (`10.0.0.1` for the hub) with your own.
 
 ## You need
 
 - **A Mac with Xcode** that can build for your phone's iOS version (Xcode 27 for iOS 27),
-  with **XcodeGen**, **Go**, **CMake** and **pkg-config** (`brew install xcodegen go cmake
-  pkgconf`), to build the app, the hub and the agent; and for the checks in step 9, **uv**
+  with **XcodeGen**, to build the app; and **Go**, **CMake** and **pkg-config** (`brew install
+  xcodegen go cmake pkgconf`), to build the hub and the agent if you don't install them from a
+  release; and for the checks in step 9, **uv**
   and **opus** (`brew install uv opus`): a plain `go build` of the hub links Homebrew's
   libopus, while `hub/build.sh` builds its own. The checks in `tools/` need an Apple silicon
   Mac: some of their Python packages (MLX for Kokoro, and `cryptography`) come built for it
@@ -29,15 +33,15 @@ say where else. Replace the example addresses (`10.0.0.1` for the hub) with your
 - **An iPhone** on iOS 26 or later.
 - **An always-on Mac** for the hub, Intel or Apple silicon, on macOS 13 or later. It needs
   nothing installed but your VPN. Or a Linux machine (step 2), as a server would be: x86-64
-  or ARM, built there.
+  from a release, or x86-64 or ARM, built there.
 - **A Linux machine with an NVIDIA GPU** for the speech node, if you want one (step 4):
   x86-64, a GPU from the Turing generation (2018) or later, and a driver of the 580 series or
   later, for CUDA 13 (it's tried on 610). A call takes about 5 GB of its GPU memory and about
   5.5 GB of RAM, with the voice's server; between calls it takes 16 MB and no GPU memory. Its
   install takes 8.2 GB of disk. While it runs, it also holds its downloads (6.8 GB) and their
   unpacked files until each part is in place, so keep about 20 GB free (the peak isn't measured).
-- **On each Mac that runs sessions:** a copy of this repository, which the mod loads from, and
-  **Go**, to build the agent (step 5).
+- **On each Mac that runs sessions:** nothing more, from a release. To build the agent there
+  instead, a copy of this repository, which the mod then loads from, and **Go** (step 5).
 - **Claude Code** on each Mac that runs sessions, version 2.1.287 or later, signed in to a
   Claude subscription that includes Opus: the voice is a model through `claude`, your default unless you choose another, and Opus when
   you ask for a better model on the line.
@@ -52,6 +56,33 @@ say where else. Replace the example addresses (`10.0.0.1` for the hub) with your
     the app's default) and on any UDP port, for the call's audio, and the speech node and the
     Macs on its port.
 
+## From a release
+
+A release on GitHub holds each part ready-built (`release/README.md`). On each machine, one line
+installs the parts it runs, by name: `hub`, `agent` or `speech`, or several:
+
+```sh
+curl -fsSL https://github.com/OWNER/REPO/releases/latest/download/install.sh | sh -s -- agent
+```
+
+`OWNER/REPO` is this repository on GitHub. Once the hub runs, the portal's Setup page (step 3)
+shows the lines with them filled in, for the hub's own release, so the parts match. It checks
+each download against the release's `SHA256SUMS` and puts the part where building it would:
+- `hub`: `~/.local/bin/ringback-hub`, and the first time the example config,
+  `~/.config/ringback/hub.toml` (step 2);
+- `agent`: `~/.local/bin/ringback-agent`, Apple's renderer beside it, and the ringback mod in
+  `~/.claude/skills/ringback`, which every Claude Code session loads (steps 5 and 6);
+- `speech`: everything in `~/ringback-speech`: what its `install.sh` fetches (2.7 GB) and the
+  binary in `bin/` (step 4).
+
+There are builds of the hub for macOS (Apple silicon and Intel) and Linux x86-64, of the agent
+for macOS, and of the speech node for Linux x86-64. Once a part is set up (the hub's config
+filled in, the agent or the node paired), the line starts it as a service; until then it says
+what's left. Run the same line again to update: it replaces each binary, keeps the old one
+beside it as `.previous`, and restarts the service. `RINGBACK_VERSION=v0.2.0` before `sh`
+installs that release rather than the latest. `ringback-hub version` (and the agent's and the
+node's) says which release a part is, and the portal's Status shows each part's.
+
 ## 1. APNs key
 
 On developer.apple.com, go to Certificates, Identifiers & Profiles → Keys and create a key
@@ -61,7 +92,15 @@ lets you do this only once). It goes to the hub, in step 2.
 
 ## 2. The hub (the always-on Mac)
 
-Build it on the Mac with Xcode. `build.sh` builds libopus from its release, checked against a
+From a release, on the always-on Mac, then copy your APNs key from step 1 beside the config it
+leaves there:
+
+```sh
+curl -fsSL https://github.com/OWNER/REPO/releases/latest/download/install.sh | sh -s -- hub
+scp AuthKey_XYZ9876543.p8 always-on-mac:.config/ringback/   # from where you downloaded it
+```
+
+Or build it on the Mac with Xcode. `build.sh` builds libopus from its release, checked against a
 pinned SHA-256, and links it in, so the hub is one file for Intel and Apple silicon that needs
 nothing else (the first build takes about a minute):
 
@@ -73,7 +112,7 @@ scp hub/hub.example.toml always-on-mac:.config/ringback/hub.toml
 scp AuthKey_XYZ9876543.p8 always-on-mac:.config/ringback/   # your APNs key, from step 1
 ```
 
-**On Linux** instead, build it on that machine, with Go, a C compiler, CMake, pkg-config and
+**On Linux** instead, install it from a release in the same way (x86-64), or build it on that machine, with Go, a C compiler, CMake, pkg-config and
 curl (`sudo apt install build-essential cmake pkg-config curl` on Debian or Ubuntu, with Go from
 go.dev): `hub/build.sh` makes `hub/build/ringback-hub`, which needs nothing but the system's C
 library. Copy it to `~/.local/bin/ringback-hub`, and the config and APNs key to
@@ -115,7 +154,7 @@ phone.
 
 Then install it as a service, a launchd agent: it starts now, at login, and again whenever it
 stops (at most every 30 s: while the network is down it can't listen on its address, and
-launchd tries again):
+launchd tries again). From a release, running its line again does the same:
 
 ```sh
 ~/.local/bin/ringback-hub install
@@ -208,7 +247,15 @@ wrong than the speech node (about 10% against 6% on the recordings in `tools/stt
 wait until there's one, then ring. A speech node, once linked, is used before the phone's own
 voice.
 
-With a copy of this repository on that machine:
+From a release, on that machine:
+
+```sh
+curl -fsSL https://github.com/OWNER/REPO/releases/latest/download/install.sh | sh -s -- speech
+```
+
+It runs the release's copy of `install.sh`, below, which builds nothing, so the machine needs
+neither Go nor a C compiler, nor ONNX Runtime's headers, and puts the binary in
+`~/ringback-speech/bin`. Or, with a copy of this repository on that machine:
 
 ```sh
 speech/install.sh   # ~/ringback-speech: sherpa-onnx, the CUDA libraries, the models
@@ -223,7 +270,7 @@ what's missing; a run you stop keeps what it fetched. It needs curl or wget, tar
 unzip and sha256sum, and installs Go into the folder too if the machine has none. `build.sh`
 needs a C compiler (gcc; `sudo apt install build-essential` on Debian or Ubuntu). Then pair
 it with the hub: on the portal's Setup page, under Speech node, tap Make a pairing code (or run
-`ringback-hub pair node` on the hub's machine), and run the command it gives on the node,
+`ringback-hub pair speech` on the hub's machine), and run the command it gives on the node,
 within 10 minutes:
 
 ```sh
@@ -234,7 +281,7 @@ It writes the hub's address and the node's own key into `~/ringback-speech/speec
 pairs by the machine's host name unless `name` is set there. (Instead of pairing, `hub` can be
 `ws://10.0.0.1:8787/speech` with `token` set to `[tokens] speech` in the hub's `hub.toml`.)
 Then install it as a service, a systemd user unit: it starts now, at boot, and again whenever
-it stops:
+it stops (from a release, its line run again does the same):
 
 ```sh
 ~/ringback-speech/bin/ringback-speech install
@@ -259,13 +306,21 @@ its memory before, during and after a call.
 
 ## 5. The agent (every Mac that runs sessions)
 
+From a release, with the mod (step 6) and Apple's renderer:
+
+```sh
+curl -fsSL https://github.com/OWNER/REPO/releases/latest/download/install.sh | sh -s -- agent
+```
+
+Or build it, from a copy of this repository:
+
 ```sh
 mkdir -p ~/.local/bin
 (cd agent && go build -o ~/.local/bin/ringback-agent .)
 ```
 
 Pair it with the hub: on the portal's Setup page, under Mac, tap Make a pairing code (or run
-`ringback-hub pair mac` on the hub's machine), and run the command it gives on this Mac, within
+`ringback-hub pair agent` on the hub's machine), and run the command it gives on this Mac, within
 10 minutes:
 
 ```sh
@@ -276,7 +331,8 @@ It writes the hub's address and this Mac's own key into `~/.config/ringback/agen
 making it if there's none (`agent/agent.example.toml` has the other settings). Instead of
 pairing, `hub` can be the hub's address and port, as in its `listen`, with `token` set to
 `[tokens] agent` in the hub's `hub.toml`. Then install it as a service, a launchd agent, from a
-terminal where `claude` runs: it starts now, at login, and again whenever it stops.
+terminal where `claude` runs: it starts now, at login, and again whenever it stops. From a
+release, its line run again does the same.
 
 ```sh
 ~/.local/bin/ringback-agent install
@@ -302,8 +358,8 @@ call you're on when it restarts ends, and its session is told so. (Tried offline
 the phone.)
 
 **To show you 3D models** (optional; images, PDFs and clips need nothing more), the agent needs
-a renderer beside it or on its `PATH` (`render/README.md`). On a Mac, Apple's fallback builds
-with Xcode alone; OpenUSD's renderer, which opens glTF and GLB too and renders better, builds
+a renderer beside it or on its `PATH` (`render/README.md`). A release brings Apple's fallback
+with the agent. Built, Apple's fallback needs Xcode alone; OpenUSD's renderer, which opens glTF and GLB too and renders better, builds
 against OpenUSD from conda-forge (with pixi), or on Linux the system's:
 
 ```sh
@@ -318,14 +374,17 @@ what it lacks. The agent remembers where each model it showed is, for its live v
 
 ## 6. The ringback mod (every Mac that runs sessions)
 
-The mod is how a session calls you. To load it in every session, add it to
-`~/.claude/settings.json`:
+The mod is how a session calls you. From a release it's in `~/.claude/skills/ringback`, where
+Claude Code loads it in every session, from the same release as the agent; the agent's line
+updates both, and running sessions reload the mod when it changes. Built from the repository
+instead, load it in every session by adding it to `~/.claude/settings.json`:
 
 ```json
 { "env": { "CLAUDE_CODE_PLUGIN_DIRS": "/path/to/ringback/mod" } }
 ```
 
-or load it in one session with `claude --plugin-dir /path/to/ringback/mod`.
+or load it in one session with `claude --plugin-dir /path/to/ringback/mod`. Not both ways at
+once: the release's line says so when sessions would load a second ringback mod.
 
 It does nothing until you run `/ringback` in a session. The dim line under the prompt
 then ends with "☎ ringback on". Each time the session finishes, it writes a short

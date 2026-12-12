@@ -4,7 +4,9 @@
 # that needs nothing but its C library: build/ringback-hub. Either way libopus is built from its
 # release, checked against a pinned SHA-256, and linked in statically. Its first run builds
 # libopus into build/opus (about a minute); later runs reuse it. It needs Go, a C compiler,
-# CMake, pkg-config and curl.
+# CMake, pkg-config and curl. A release's build sets VERSION, its tag, and RELEASE_REPO, its
+# GitHub repository (owner/name), which the portal's Setup builds its install lines from;
+# without them the hub says which commit it was built from.
 #
 #     ./build.sh
 set -eu
@@ -36,9 +38,10 @@ if [ ! -f "$opus/lib/libopus.a" ]; then
 fi
 
 export PKG_CONFIG_PATH="$opus/lib/pkgconfig" CGO_ENABLED=1
+ldflags="-X main.version=${VERSION:-} -X main.releaseRepo=${RELEASE_REPO:-}"
 if [ "$os" != Darwin ]; then
     # The static libopus needs the maths library, which pkg-config names only for static links.
-    CGO_LDFLAGS="-lm" go build -trimpath -o build/ringback-hub .
+    CGO_LDFLAGS="-lm" go build -trimpath -ldflags "$ldflags" -o build/ringback-hub .
     echo "built build/ringback-hub"
     exit
 fi
@@ -46,7 +49,7 @@ export CGO_CFLAGS="-O2 -mmacosx-version-min=$min" CGO_LDFLAGS="-mmacosx-version-
 for arch in arm64 amd64; do
     clang_arch=$arch
     [ $arch = amd64 ] && clang_arch=x86_64
-    GOARCH=$arch CC="clang -arch $clang_arch" go build -trimpath -o "build/ringback-hub-$arch" .
+    GOARCH=$arch CC="clang -arch $clang_arch" go build -trimpath -ldflags "$ldflags" -o "build/ringback-hub-$arch" .
 done
 lipo -create -output build/ringback-hub-universal build/ringback-hub-arm64 build/ringback-hub-amd64
 rm build/ringback-hub-arm64 build/ringback-hub-amd64

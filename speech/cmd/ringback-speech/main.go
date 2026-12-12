@@ -19,7 +19,7 @@ import (
 
 const usage = `usage: ringback-speech [--config FILE] install | uninstall | serve | pair HUB CODE
        | say TEXT OUT.wav | phonemes TEXT | hear FILE.wav
-       | listen [--sensitivity S] [--gate G] FILE.wav...
+       | listen [--sensitivity S] [--gate G] FILE.wav... | version
 
   install   run the node as a service (a systemd user unit): now, at boot, and again
             whenever it stops; again after building a new binary, to restart it;
@@ -27,7 +27,7 @@ const usage = `usage: ringback-speech [--config FILE] install | uninstall | serv
   serve     dial the hub and hear and speak for its calls: the models load in a worker
             process when a call is coming, which exits when it has been idle
   pair      pair the node with the hub, with a one-time code from its portal (Setup) or
-            ringback-hub pair node: writes the hub's address and the node's own key into
+            ringback-hub pair speech: writes the hub's address and the node's own key into
             the settings
   say       speak TEXT as the voice does, into a WAV file (24 kHz)
   phonemes  print the phonemes Kokoro would speak for TEXT, chunk by chunk (Qwen3 reads
@@ -36,6 +36,7 @@ const usage = `usage: ringback-speech [--config FILE] install | uninstall | serv
   listen    hear WAV files as a call does, each its own call, with the app's interruption
             sensitivity and background filter (0 to 1; 0.5 each by default): print what's
             heard as JSON lines (tools/short-answers)
+  version   print the release the node was built as, or the commit it was built from
 
   --config FILE  the settings (default: speech.toml in the install directory, the folder
                  above the binary's); the hub's address, the key or token and the idle time
@@ -61,6 +62,14 @@ func main() {
 	}
 	if len(args) == 0 {
 		fail(usage)
+	}
+	if args[0] == "version" && len(args) == 1 {
+		if r := release(); r != "" {
+			fmt.Println(r)
+		} else {
+			fmt.Println("unknown")
+		}
+		return
 	}
 	if args[0] == "uninstall" && len(args) == 1 {
 		uninstallService()

@@ -1,7 +1,7 @@
 package main
 
 // Pairing this speech node with the hub: `ringback-speech pair HUB CODE` trades a one-time code,
-// from the hub's portal (Setup, speech node) or `ringback-hub pair node`, for the node's own key,
+// from the hub's portal (Setup, speech node) or `ringback-hub pair speech`, for the node's own key,
 // and writes the hub's address and the key into speech.toml. The node then links with the key
 // instead of the hub's shared token ("Security" in docs/design.md). As the agent's (agent/pair.go).
 
