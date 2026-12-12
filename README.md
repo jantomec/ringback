@@ -168,7 +168,7 @@ What each item means is under "Next" in [docs/design.md](docs/design.md).
 - [ ] A public hub, so no private network is needed
 - [ ] A hub hosted for several users, who install only the app and the Mac client
 - [ ] End-to-end encrypted calls with On-device Voice
-- [ ] Releases: the parts ready-built, one line to install or update them on a machine: built, to publish and try
+- [ ] Releases: the parts ready-built, one line to install or update them on a machine: v0.1.0 is out and the hub and speech node run from it; to try a call through them, and the agent from it on a Mac
 - [x] Several sessions calling in turn, with retries
 - [ ] A better On-device Voice: it works, but doesn't sound good enough yet (later)
 - [ ] On-device Voice on a weak signal (later)
@@ -183,7 +183,7 @@ What each item means is under "Next" in [docs/design.md](docs/design.md).
 - [ ] Sending text or a link to the phone: built, to try on the phone
 - [ ] The caller's name from where the session started and its title: built, to try on the phone
 - [ ] Better speech models: Parakeet stays, writing down whole turns; the voice is now Qwen3; both to try on a call
-- [ ] The speech node's installer can't fetch ONNX Runtime's headers: Microsoft's repository answers 404; until it's back, copy the folder from another node
+- [x] The speech node's installer can't fetch ONNX Runtime's headers: Microsoft's repository is back, and a release's install needs none
 - [ ] Words said just before a call ends reach the session: built, to try on a call
 - [ ] A call you decline puts calls on hold, and waits until you call it: built, to try on the phone
 - [ ] "Claude can't call you" on both tabs: built, to see on the phone

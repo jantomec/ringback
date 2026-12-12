@@ -1505,6 +1505,15 @@ how things look):
   on one Linux machine with the speech node (a 6 GB card; `speech/check.sh` passed there with
   4.7 GB of it in use, the models loaded), and the agent and the node link to it; no call has
   been tried through it yet;
+- releases (Installing, `release/README.md`): v0.1.0, built on GitHub's machines from its tag
+  and published in 3.5 min, then installed with its one line: the hub and the agent on a Mac,
+  into a home folder of their own (4 s; Claude Code loaded the mod), and the hub and the speech
+  node on the Linux machine that runs them, in place of builds from a checkout (6 s; both came
+  back as services, the node and a Mac's agent linked again within 3 s, and the node's binary
+  spoke a sentence with Qwen3 and heard it back word for word with Parakeet). Not yet: a call
+  through them; the agent from a release on a Mac that runs sessions; an Intel Mac (each
+  binary's Intel half hasn't run); and the portal's Status and Setup with a release's hub,
+  which the hub's tests check;
 - a model's live view, through the real hub, agent and Apple's renderer on one Mac, with a
   stand-in phone decoding the video (`tools/view-check`): the first frame 0.15 s after the
   phone opens it, a turn of the camera changing the picture 0.05 s after it's sent, the
@@ -1608,7 +1617,8 @@ host unable to read their calls.
   node (Linux x86-64) on GitHub's machines and publishes them with `install.sh`: on each machine
   one line installs or updates its parts by name, with no copy of the repository, Go or a
   compiler, and starts each as a service once it's set up. Not signed: they're for your own
-  machines. Built; left: the first release, and installing from it on the machines.
+  machines. v0.1.0 is out (2026-12-12), and the hub and the speech node run from it (Status);
+  left: a call through them, and the agent installed from a release on a Mac it runs on.
 - [x] **Several sessions in turn, with retries** (checked offline, not tried on the phone).
   One queue for every Mac's calls: a second call waits for the first to end. A call you
   decline or miss tries again 5 min, 20 min, 1 h, 2½ h and 6 h after its first ring, with the
@@ -1652,16 +1662,14 @@ host unable to read their calls.
   (`tools/stt-trial`, `tools/tts-trial`). Parakeet v2 stays, and the voice is now Qwen3-TTS in
   Hadley's voice, a whole reply in one take, and your whole turn is written down at once. Left:
   trying both on a call, and a test on your own technical words.
-- [ ] **The speech node's installer can't fetch ONNX Runtime's headers.** `speech/install.sh`
-  stops at `onnxruntime-linux-x64-1.28.2.tgz`: github.com/microsoft/onnxruntime answered 404,
-  the repository and its releases (2026-11-19, from three networks), so a new speech node can't
-  be installed from nothing. Microsoft took the repository and several related ones off GitHub
-  around 2026-11-17 without saying why; other projects report the same. The libraries aren't
-  affected: they come in sherpa-onnx's archive. Decided (2026-11-19): wait for the repository,
-  and until then copy the `onnxruntime` folder from a node that has it, as the second node got
-  it; with the pinned files there, the installer skips the part (the folder's sums were
-  checked on the second node, the installer wasn't run again). If the repository stays away,
-  two other sources were compared, neither tried as an install: Microsoft's own
+- [x] **The speech node's installer can't fetch ONNX Runtime's headers** (fixed, 2026-12-12).
+  `speech/install.sh` stopped at `onnxruntime-linux-x64-1.28.2.tgz` from 2026-11-19, when
+  Microsoft took github.com/microsoft/onnxruntime and several related repositories off GitHub
+  without saying why, so a new speech node couldn't be installed from nothing; the folder was
+  copied from a node that had it meanwhile. The release answers again with the pinned file (the
+  same SHA-256), which a release's build fetches on GitHub's machine, and a node installed from
+  a release needs no headers at all, since it builds nothing (Installing). If the repository
+  goes again, two other sources were compared, neither tried as an install: Microsoft's own
   `Microsoft.ML.OnnxRuntime` 1.28.0 on api.nuget.org (139 MB; Microsoft never put 1.28.2 on
   NuGet or PyPI), whose licence and headers are the pinned files once its CRLF line ends are
   made LF, all but the two in `include/core/providers`, which the node doesn't read; and the
