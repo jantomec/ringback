@@ -584,6 +584,10 @@ func TestSetupChecklist(t *testing.T) {
 			t.Errorf("done, %s: open %v:\n%s", id, open, summary)
 		}
 	}
+	// The tick's check is a white stroke: filled, it drew a dark spot in the circle's middle.
+	if !strings.Contains(page, `<path d="M7.5 12.3l3 3 6-6.4" fill="none" stroke="#ffffff"`) {
+		t.Error("the tick's check isn't a stroke alone")
+	}
 	done.PairKind, done.PairCommand = "speech", "~/ringback-speech/bin/ringback-speech pair https://hub CODE"
 	if open, _ := part(render(done), "node"); !open {
 		t.Error("a speech node's pairing code, in a closed part")
