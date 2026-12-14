@@ -42,6 +42,9 @@ func parsePortalPages() map[string]*template.Template {
 				CSRF, From string
 			}{w, csrf, from}
 		},
+		"task": func(title, icon string, part setupPart, optional bool) map[string]any {
+			return map[string]any{"Title": title, "Icon": icon, "Part": part, "Optional": optional}
+		},
 		"pairPart": func(csrf string, v setupView, kind string) map[string]any {
 			return map[string]any{"CSRF": csrf, "View": v, "Kind": kind}
 		},
@@ -144,7 +147,7 @@ func portal(w http.ResponseWriter, r *http.Request) {
 		case "/portal/pair":
 			pairForm(w, r, s, base)
 		case "/portal/pair-part":
-			partPairForm(w, r, s, base)
+			partPairForm(w, r, a, s, base)
 		case "/portal/cancel":
 			// A waiting call, by the start of its ID (the portal never shows a whole one).
 			stateMu.Lock()
@@ -181,7 +184,7 @@ func portal(w http.ResponseWriter, r *http.Request) {
 			// Any name the hub has seen, however long: a link's hello gives it, unbounded.
 			kind, name := r.PostFormValue("kind"), r.PostFormValue("name")
 			if (kind != "speech" && kind != "agent") || name == "" {
-				http.Error(w, "needs a speech node's or a Mac's name", http.StatusBadRequest)
+				http.Error(w, "needs a speech node's or a computer's name", http.StatusBadRequest)
 				return
 			}
 			forgot, err := forgetPart(kind, name)
@@ -191,7 +194,7 @@ func portal(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if forgot {
-				log("portal: " + s.name + " forgot " + map[string]string{"speech": "the speech node ", "agent": "the Mac "}[kind] + name)
+				log("portal: " + s.name + " forgot " + map[string]string{"speech": "the speech node ", "agent": "the computer "}[kind] + name)
 			}
 			http.Redirect(w, r, "/portal/#parts", http.StatusSeeOther)
 		default:
@@ -226,8 +229,7 @@ func portal(w http.ResponseWriter, r *http.Request) {
 		base.Title, base.Page, base.Refresh, base.Data = "Log", "log", refreshEvery, logData()
 		render(w, http.StatusOK, "log", base)
 	case "/portal/setup":
-		setup := setupData()
-		setup.Passkeys, setup.PasskeyWhy = passkeysData(a)
+		setup := setupData(a)
 		base.Title, base.Page, base.Data = "Setup", "setup", setup
 		render(w, http.StatusOK, "setup", base)
 	case "/portal/pair":
@@ -729,6 +731,9 @@ type setupView struct {
 	// The portal's passkeys, or why there can be none (portal_passkeys.go).
 	Passkeys   []passkeyView
 	PasskeyWhy string
+	Passkey    setupPart
+	// How much of what calls need is set up, under the page's title.
+	Progress string
 }
 
 // privateHub says whether the phone reaches the hub on a private network, such as over Nebula:
@@ -741,7 +746,8 @@ func privateHub(config map[string]string) bool {
 	return config["public_ip"] == "" && ip != nil && (ip.IsPrivate() || ip.IsLoopback() || shared.Contains(ip))
 }
 
-func setupData() setupView {
+// setupData is what the setup page shows, with the passkeys of a, the portal's account.
+func setupData(a *portalAccount) setupView {
 	config := loadConfig()
 	shown := configPath
 	if rest, inHome := strings.CutPrefix(configPath, home+"/"); inHome {
@@ -770,7 +776,7 @@ func setupData() setupView {
 		v.PhoneHub, v.AgentHub, v.SpeechHub = base, base, "ws"+strings.TrimPrefix(base, "http")+"/speech"
 	}
 	v.Node = partSetUp(nodeNames, len(seen["speech"]), "speech node")
-	v.Mac = partSetUp(macs, len(seen["agent"]), "Mac")
+	v.Mac = partSetUp(macs, len(seen["agent"]), "computer")
 	var phones, unpaired []string
 	for _, d := range devicesByName(devices) {
 		if d["key"] == "" {
@@ -797,6 +803,32 @@ func setupData() setupView {
 		v.Push, v.PushProblem = setupPart{false, "Set up, but " + push.problem + "."}, push.detail
 	default:
 		v.Push = setupPart{true, "Set up."}
+	}
+	if !v.Node.Done {
+		v.Node.Status = "Without one, the iPhone hears and speaks calls itself."
+	}
+	if a != nil {
+		v.Passkeys, v.PasskeyWhy = passkeysData(a)
+	}
+	switch {
+	case v.PasskeyWhy != "":
+		v.Passkey = setupPart{false, "This hub can't use them yet."}
+	case len(v.Passkeys) == 1:
+		v.Passkey = setupPart{true, "One passkey: " + v.Passkeys[0].Name + "."}
+	case len(v.Passkeys) > 1:
+		v.Passkey = setupPart{true, plural(len(v.Passkeys), "passkey", "passkeys") + "."}
+	default:
+		v.Passkey = setupPart{false, "Sign in with Face ID or Touch ID."}
+	}
+	needed := 0
+	for _, p := range []setupPart{v.Push, v.Mac, v.Phone} {
+		if p.Done {
+			needed++
+		}
+	}
+	v.Progress = fmt.Sprintf("%d of the 3 parts calls need are set up. A speech node and passkeys are optional.", needed)
+	if needed == 3 {
+		v.Progress = "Everything calls need is set up. Open a part to see its steps, or to add another computer or phone."
 	}
 	return v
 }

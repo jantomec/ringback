@@ -572,28 +572,38 @@ span.badge.wait { color: var(--wait-text); background: color-mix(in srgb, var(--
 .log .empty { padding: 8px 18px; color: var(--muted); font-family: var(--font); font-size: 15px; }
 
 /* Setup. */
-.jump { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; }
-.jump a {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 7px 14px 7px 11px;
-  border-radius: 999px;
-  background: var(--card);
-  box-shadow: var(--shadow);
-  color: var(--text);
-  font-size: 14px;
-  font-weight: 500;
+/* Setup: a checklist, a part each, in a fixed order. What's still to do is open with its steps,
+   what's done closed, with a tick and the word Done; optional parts closed, until opened. */
+.task { margin-top: 12px; border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow); overflow: hidden; }
+.task > summary { display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 12px 16px; list-style: none; cursor: pointer; color: inherit; }
+.task > summary::-webkit-details-marker { display: none; }
+.task > summary:hover { background: color-mix(in srgb, var(--fill) 50%, transparent); }
+.task > summary::after {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 4px 0 2px;
+  border-right: 2px solid var(--faint);
+  border-bottom: 2px solid var(--faint);
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
 }
-.jump a:hover { text-decoration: none; background: var(--raised); }
-.jump .ic { width: 16px; height: 16px; color: var(--muted); }
-.jump a.done .ic { width: 17px; height: 17px; color: var(--good); }
-.section-head { display: flex; align-items: center; gap: 12px; margin: 40px 0 12px 2px; }
-.section-head h2 { margin: 0; }
-.section-head .lead { width: 34px; height: 34px; border-radius: 9px; }
-.section-head p { margin: 1px 0 0; color: var(--muted); font-size: 14px; }
-.section-head .state { color: var(--text); font-weight: 500; }
-.section-head .state.done { color: var(--good-text); }
+.task[open] > summary::after { transform: rotate(45deg); }
+.task h2 { margin: 0; font: 600 17px/1.3 var(--display); letter-spacing: -0.01em; }
+.task .tick { flex: none; width: 30px; height: 30px; color: var(--good); }
+.status-word { flex: none; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.status-word.todo, .status-word.optional { padding: 3px 10px; border-radius: 999px; }
+.status-word.todo { background: color-mix(in srgb, var(--accent) 13%, transparent); color: var(--accent); }
+.status-word.optional { background: var(--fill); color: var(--muted); }
+.status-word.done { color: var(--good-text); font-weight: 500; }
+.task-body { padding: 0 22px 22px 58px; }
+.task-body .about { margin: 0; color: var(--muted); font-size: 14px; max-width: 68ch; }
+.task-body .group { margin-top: 14px; box-shadow: inset 0 0 0 0.5px var(--line); }
+.task-body pre.code, .task-body .snippet { margin-left: 36px; }
+.task-body .snippet pre.code { margin-left: 0; }
+.task-body .notice { margin: 12px 0 0; }
+.task-body p code, .foot code { overflow-wrap: anywhere; }
 .step { display: flex; gap: 12px; align-items: baseline; margin: 20px 0 0; }
 .step .n {
   flex: none;
@@ -787,6 +797,8 @@ button.primary:hover, a.primary:hover { background: color-mix(in srgb, var(--acc
   .map { margin: 14px -4px 0; }
   .group.pad { padding: 4px 16px 18px; }
   pre.code, .snippet, .pad details, .group.pad .notice { margin-left: 0; }
+  .task-body { padding: 0 16px 18px; }
+  .task-body pre.code, .task-body .snippet { margin-left: 0; }
   pre.code { font-size: 12px; }
   .facts > div { grid-template-columns: 1fr; gap: 1px; }
   .row { align-items: flex-start; }

@@ -133,7 +133,7 @@ func TestSetupAddresses(t *testing.T) {
 		{"listen = \"10.0.0.1:8787\"\n" + tlsFiles, "https://10.0.0.1:8787", "https://10.0.0.1:8787", "wss://10.0.0.1:8787/speech"},
 	} {
 		os.WriteFile(configPath, []byte(c.config), 0o600)
-		v := setupData()
+		v := setupData(nil)
 		if v.PhoneHub != c.phone || v.AgentHub != c.agent || v.SpeechHub != c.speech {
 			t.Errorf("%q: got %q %q %q", c.config, v.PhoneHub, v.AgentHub, v.SpeechHub)
 		}
@@ -172,7 +172,7 @@ func TestPrivateHub(t *testing.T) {
 	for config, private := range map[string]bool{`listen = "10.0.0.1:8787"`: true, `listen = "203.0.113.5:8787"`: false} {
 		os.WriteFile(configPath, []byte(config+"\n"), 0o600)
 		var setup, status bytes.Buffer
-		portalPages["setup"].ExecuteTemplate(&setup, "base", page{CSRF: "c", Data: setupData(), Hold: currentHold()})
+		portalPages["setup"].ExecuteTemplate(&setup, "base", page{CSRF: "c", Data: setupData(nil), Hold: currentHold()})
 		portalPages["status"].ExecuteTemplate(&status, "base", page{CSRF: "c", Data: statusData(), Hold: currentHold()})
 		if strings.Contains(setup.String(), "such as Nebula, on the phone too") != private ||
 			strings.Contains(status.String(), "over your VPN, such as Nebula.") != private ||

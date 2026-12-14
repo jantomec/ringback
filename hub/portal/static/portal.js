@@ -169,3 +169,19 @@
     }
   });
 })();
+
+// A link to a part of Setup (setup#passkeys, as the status map's) opens it if it's closed, as
+// Safari from 26.2 does by itself.
+(() => {
+  "use strict";
+  const reveal = () => {
+    const target = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    const part = target && target.closest("details");
+    if (part && !part.open) {
+      part.open = true;
+      target.scrollIntoView();
+    }
+  };
+  reveal();
+  addEventListener("hashchange", reveal);
+})();

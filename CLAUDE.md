@@ -18,7 +18,7 @@ parts talk to each other.
   NVIDIA GPU. Hears (Silero, Parakeet v2) and speaks (Qwen3-TTS in Phonon's Hadley voice, a
   whole reply in one take, through audio.cpp's server; or Kokoro `af_heart`).
   Without one, the phone's On-device Voice hears and speaks, and only text crosses.
-- `agent/` (Go): each Mac with sessions. The mods' socket, each call's state, and the call's
+- `agent/` (Go): each computer with sessions, macOS or Linux. The mods' socket, each call's state, and the call's
   model as `claude -p` on the user's subscription.
 - `render/` (C++ and Swift): what renders a 3D model a session shows you, on its computer:
   OpenUSD's Storm (`ringback-render`), or on a Mac without it, Apple's fallback.

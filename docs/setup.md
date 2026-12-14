@@ -8,7 +8,7 @@ the app on your phone:
 |---|---|---|
 | **hub** | one always-on Mac, Intel or Apple silicon, or a Linux machine | rings the phone (APNs), keeps the calls that wait, and carries each call's audio |
 | **speech node** (optional) | a Linux machine with an NVIDIA GPU | hears you (Silero, Parakeet) and speaks (Qwen3-TTS), for the hub; without one, the phone can hear and speak calls itself |
-| **agent** | each Mac that runs Claude Code sessions | the sessions' side: their briefings and questions, and the call's model through Claude Code |
+| **agent** | each computer that runs Claude Code sessions, macOS or Linux | the sessions' side: their briefings and questions, and the call's model through Claude Code |
 | **mod** | each Claude Code session | adds `/ringback`, and hands the agent the session's briefings |
 | **app** | your iPhone | rings like a phone call, and lists your calls and sessions |
 
@@ -40,12 +40,12 @@ Replace the example addresses (`10.0.0.1` for the hub) with your own.
   5.5 GB of RAM, with the voice's server; between calls it takes 16 MB and no GPU memory. Its
   install takes 8.2 GB of disk. While it runs, it also holds its downloads (6.8 GB) and their
   unpacked files until each part is in place, so keep about 20 GB free (the peak isn't measured).
-- **On each Mac that runs sessions:** nothing more, from a release. To build the agent there
+- **On each computer that runs sessions** (macOS, or Linux x86-64): nothing more, from a release. To build the agent there
   instead, a copy of this repository, which the mod then loads from, and **Go** (step 5).
-- **Claude Code** on each Mac that runs sessions, version 2.1.287 or later, signed in to a
+- **Claude Code** on each computer that runs sessions, version 2.1.287 or later, signed in to a
   Claude subscription that includes Opus: the voice is a model through `claude`, your default unless you choose another, and Opus when
   you ask for a better model on the line.
-- **A private network** that the phone, the hub, the speech node and the Macs all reach, the
+- **A private network** that the phone, the hub, the speech node and the computers with sessions all reach, the
   phone also on mobile data. Ringback is tested on **Nebula**
   ([github.com/slackhq/nebula](https://github.com/slackhq/nebula); Mobile Nebula on the
   phone):
@@ -54,7 +54,7 @@ Replace the example addresses (`10.0.0.1` for the hub) with your own.
     "The network" in `docs/design.md`);
   - the hub's Nebula firewall lets in the phone, on the hub's port (8787 in the examples, and
     the app's default) and on any UDP port, for the call's audio, and the speech node and the
-    Macs on its port.
+    computers with sessions on its port.
 
 ## From a release
 
@@ -202,26 +202,29 @@ passcodes' secret. Until there's an account, the portal shows only how to make o
   on that network can reach it, which is why it asks for a passcode too.
 
 **Status** starts with a map of the
-system: your Macs, the hub, the speech nodes, Apple push and the phones, and the links between
+system: your computers with sessions, the hub, the speech nodes, Apple push and the phones, and the links between
 them, each working, a problem, gone or not set up. A part you haven't set up yet is drawn
-dashed, with a link to its place on Setup; a Mac that's asleep is drawn faint, which is
+dashed, with a link to its place on Setup; a computer that's asleep is drawn faint, which is
 normal; a speech node that's gone is a problem. Above the map, a sentence says what a call
 would do now: which phone it rings, and what hears and speaks it (a speech node, the phone's
 own voice, or nothing, so calls wait); a call ringing or live lights its path. Below it:
 - the calls, live and waiting (and why);
-- the sessions listening, each with the Mac it runs on;
+- the sessions listening, each with the computer it runs on;
 - each paired phone: when it registered and last checked in, the last push to it, and what's
   set in the app (work hours, On-device voice), as the hub last heard them; a phone that
   registered but hasn't paired is named above the map, with how to pair it;
-- the speech nodes and Macs: since when they're linked, whether a node's models are loaded (it
+- the speech nodes and computers: since when they're linked, whether a node's models are loaded (it
   loads them while a call rings and lets them go a minute after), and those that are gone.
 
 **Calls** lists the calls waiting, then the last 50 the phone reported, by day, with their
 events; **Log** the hub's last 500 lines, newest first. Status, Calls and Log refresh
-themselves every 5 s. **Setup** shows which parts are set up, and what a new speech node or Mac
-needs: the hub's address for its link, its token from `hub.toml` (hidden until you show it,
-and a button to copy the config) and the commands of steps 4 and 5; and how the phone and
-Apple push are set up. It doesn't refresh itself, so its tokens are fetched once. **Pair this
+themselves every 5 s. **Setup** is a checklist of the parts, in a fixed order: Apple push,
+computers, the phone, then the optional speech node and passkeys. A part still to do is open,
+with its steps; a done one is closed, with a tick and Done; an optional one not set up is
+closed, marked Optional; any opens to show its steps again, as for another computer. Its steps
+are the commands of steps 4 and 5, the hub's address for a link and its token from `hub.toml`
+(hidden until you show it, and a button to copy the config), and how the phone and Apple push
+are set up. It doesn't refresh itself, so its tokens are fetched once. **Pair this
 phone** (`/portal/pair`), opened on the iPhone, pairs it (step 7); signed out, it signs you in
 first and comes back.
 
@@ -231,7 +234,7 @@ the phone's own voice; they wait until you take calls. It's the app's hold switc
 paired phone at once, so the app shows it too; and as in the app, your work hours set it at their
 edges, so with work hours a hold lasts until they next start, and the page says so. A phone
 that registers while you've held every other (in the app or here) starts on hold too. A speech
-node or Mac that's gone for good can be **forgotten** on Status: the hub remembers the ones it
+node or computer that's gone for good can be **forgotten** on Status: the hub remembers the ones it
 has seen in `seen.json` in the state folder, with whether each is linked, to tell one that's
 gone from one never set up; one linked when the hub stopped counts as gone since the hub
 started again.
@@ -304,9 +307,9 @@ memory again.
 speaking, the voice going on after its server is killed or frozen partway through a reply, and
 its memory before, during and after a call.
 
-## 5. The agent (every Mac that runs sessions)
+## 5. The agent (every computer that runs sessions)
 
-From a release, with the mod (step 6) and Apple's renderer:
+On macOS or Linux. From a release, with the mod (step 6), and on a Mac Apple's renderer:
 
 ```sh
 curl -fsSL https://github.com/jantomec/ringback/releases/latest/download/install.sh | sh -s -- agent
@@ -319,19 +322,20 @@ mkdir -p ~/.local/bin
 (cd agent && go build -o ~/.local/bin/ringback-agent .)
 ```
 
-Pair it with the hub: on the portal's Setup page, under Mac, tap Make a pairing code (or run
-`ringback-hub pair agent` on the hub's machine), and run the command it gives on this Mac, within
+Pair it with the hub: on the portal's Setup page, under Computers, tap Make a pairing code (or run
+`ringback-hub pair agent` on the hub's machine), and run the command it gives on this computer, within
 10 minutes:
 
 ```sh
 ~/.local/bin/ringback-agent pair http://10.0.0.1:8787 CODE
 ```
 
-It writes the hub's address and this Mac's own key into `~/.config/ringback/agent.toml`,
+It writes the hub's address and this computer's own key into `~/.config/ringback/agent.toml`,
 making it if there's none (`agent/agent.example.toml` has the other settings). Instead of
 pairing, `hub` can be the hub's address and port, as in its `listen`, with `token` set to
-`[tokens] agent` in the hub's `hub.toml`. Then install it as a service, a launchd agent, from a
-terminal where `claude` runs: it starts now, at login, and again whenever it stops. From a
+`[tokens] agent` in the hub's `hub.toml`. Then install it as a service, from a terminal where
+`claude` runs: on macOS a launchd agent, which starts now, at login, and again whenever it stops;
+on Linux a systemd user service, which starts now, at boot, and again whenever it stops. From a
 release, its line run again does the same.
 
 ```sh
@@ -340,13 +344,13 @@ release, its line run again does the same.
 
 `install` refuses while the config lacks the hub, or the key or token, while `claude` isn't on your
 `PATH` (the service gets its folder on its own `PATH`), or while an agent started by hand runs.
-Its log is `~/Library/Logs/ringback-agent.log`. After copying a new binary over the old one,
-run `install` again to restart it; `ringback-agent uninstall` stops it and takes the launchd
-agent away. To try it in a terminal instead, `ringback-agent serve` runs it until you stop it.
+Its log is `~/Library/Logs/ringback-agent.log` on macOS, and `journalctl --user -u ringback-agent`
+on Linux. After copying a new binary over the old one, run `install` again to restart it;
+`ringback-agent uninstall` stops it and takes the service away. To try it in a terminal instead, `ringback-agent serve` runs it until you stop it.
 
-Sessions on this Mac reach the agent through a socket only you can open,
+Sessions on this computer reach the agent through a socket only you can open,
 `~/.local/state/ringback/voice.sock`. It needs `claude` on its `PATH`: on a call, it runs the model
-as `claude -p`, on this Mac, and Opus when you ask for a better model. It links to the hub
+as `claude -p`, on this computer, and Opus when you ask for a better model. It links to the hub
 ("linked to the hub" in its log, and "agent … connected" in the hub's) and tells it which
 sessions listen, for the app's Sessions tab.
 
@@ -357,7 +361,13 @@ work hours, the calls to call back, what sessions asked you and what waits for t
 call you're on when it restarts ends, and its session is told so. (Tried offline, not yet on
 the phone.)
 
-**To show you 3D models** (optional; images, PDFs and clips need nothing more), the agent needs
+On Linux, two things work differently. Starting a session from the phone opens a Ghostty window
+through AppleScript, so it works only on a Mac: elsewhere the phone is told so, and you start the
+session there and switch ringback on in it. And for pictures of what a session shows you, the
+agent reads PNG, JPEG and GIF itself, a PDF's first page needs `pdftoppm` (poppler-utils) and a
+clip's first frame `ffmpeg`; HEIC and WebP pictures need a Mac.
+
+**To show you 3D models** (optional; on a Mac, images, PDFs and clips need nothing more), the agent needs
 a renderer beside it or on its `PATH` (`render/README.md`). A release brings Apple's fallback
 with the agent. Built, Apple's fallback needs Xcode alone; OpenUSD's renderer, which opens glTF and GLB too and renders better, builds
 against OpenUSD from conda-forge (with pixi), or on Linux the system's:
@@ -368,11 +378,11 @@ render/build.sh       && ln -sf "$PWD/render/build/ringback-render" ~/.local/bin
 ~/.local/bin/ringback-agent install   # restarts it, so it finds the renderer
 ```
 
-Without either, a session that shows you a model is told this Mac can't render 3D models, and
+Without either, a session that shows you a model is told this computer can't render 3D models, and
 what it lacks. The agent remembers where each model it showed is, for its live view, in
 `shown-models.json` beside its socket.
 
-## 6. The ringback mod (every Mac that runs sessions)
+## 6. The ringback mod (every computer that runs sessions)
 
 The mod is how a session calls you. From a release it's in `~/.claude/skills/ringback`, where
 Claude Code loads it in every session, from the same release as the agent; the agent's line
@@ -489,7 +499,7 @@ Calls. You can also put it on the Lock Screen or the Action button. On hold, the
 and the app's icon shows how many calls wait. To see the hold on the Lock Screen, touch and
 hold the Lock Screen, tap Customize, then the widgets, and add Ringback's Hold.
 
-**Sessions** shows your sessions with ringback on, on every Mac, by project, a card each,
+**Sessions** shows your sessions with ringback on, on every computer, by project, a card each,
 and keeps up while it shows: tap one to call it, and the voice picks up with what's new since
 the session last reported. Hold one for its details.
 
@@ -547,7 +557,7 @@ What it would take:
   hub's `https://` address by that name; `[tls]`; `udp_ports`, a range the calls' audio uses,
   one port each (such as `50000-50199`); and `public_ip` if the machine doesn't have its public
   address on an interface, as on clouds that put their servers behind NAT. Leave `[tokens]`
-  out, so each Mac and speech node pairs (steps 4 and 5).
+  out, so each computer with sessions and each speech node pairs (steps 4 and 5).
 - A firewall that lets in the hub's TCP port and that UDP range.
 - On the phone, the hub's URL as its Address, or pair it from the portal, which sets it.
 

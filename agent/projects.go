@@ -18,6 +18,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"regexp"
 	"sort"
 	"strings"
@@ -309,10 +310,15 @@ func newSessionID() string {
 	return h[:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:]
 }
 
+// errStartNeedsMac: a window for a session opens only on macOS, with Ghostty, so far.
+var errStartNeedsMac = errors.New("starting a session from the phone works only on a Mac so far: start it on this computer, and switch ringback on in it")
+
 // launchRefusal says why the window didn't open, as osascript put it.
 func launchRefusal(err error) (int, string) {
 	why := err.Error()
 	switch {
+	case errors.Is(err, errStartNeedsMac):
+		return 409, why
 	case strings.Contains(why, "-1743") || strings.Contains(why, "Not authorized"):
 		return 409, "this Mac doesn't let Ringback control Ghostty: allow it in System Settings, Privacy & Security, Automation"
 	case errors.Is(err, context.DeadlineExceeded) || strings.Contains(why, "killed"):
@@ -337,6 +343,9 @@ const ghosttyScript = `on run argv
 end run`
 
 func ghosttyWindow(folder, typed string) error {
+	if runtime.GOOS != "darwin" {
+		return errStartNeedsMac
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), launchWithin)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, "osascript", "-e", ghosttyScript, folder, typed).CombinedOutput()

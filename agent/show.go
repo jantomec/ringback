@@ -308,8 +308,8 @@ func (h *hubLink) upload(ctx context.Context, meta map[string]any, path, content
 		// Text has none: the app lists it by its preview.
 		thumb = filepath.Join(dir, "thumb.jpg")
 		from := or(poster, path)
-		if out, err := exec.CommandContext(ctx, "sips", "-Z", "480", "-s", "format", "jpeg", from, "--out", thumb).CombinedOutput(); err != nil {
-			return nil, errShow(fmt.Sprintf("can't make a small picture of %s: %s", filepath.Base(path), strings.TrimSpace(string(out))))
+		if err := smallCopy(ctx, from, thumb, 480); err != nil {
+			return nil, errShow(fmt.Sprintf("can't make a small picture of %s: %v", filepath.Base(path), err))
 		}
 	}
 	model := ""
@@ -409,6 +409,8 @@ func posterOf(ctx context.Context, path, kind string, size int64, dir string) (s
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	switch {
+	case (kind == "pdf" || kind == "video") && runtime.GOOS != "darwin":
+		return posterElsewhere(ctx, path, kind, dir)
 	case kind == "pdf" || kind == "video":
 		out, err := exec.CommandContext(ctx, "qlmanage", "-t", "-s", "1200", "-o", dir, path).CombinedOutput()
 		poster := filepath.Join(dir, filepath.Base(path)+".png")
@@ -436,9 +438,8 @@ func posterOf(ctx context.Context, path, kind string, size int64, dir string) (s
 		return poster, nil
 	case kind == "image" && (size > posterOver || !attachable[strings.ToLower(filepath.Ext(path))]):
 		poster := filepath.Join(dir, "poster.jpg")
-		out, err := exec.CommandContext(ctx, "sips", "-Z", "2048", "-s", "format", "jpeg", path, "--out", poster).CombinedOutput()
-		if err != nil {
-			return "", fmt.Errorf("can't make a smaller copy of %s: %s", filepath.Base(path), strings.TrimSpace(string(out)))
+		if err := smallCopy(ctx, path, poster, 2048); err != nil {
+			return "", fmt.Errorf("can't make a smaller copy of %s: %v", filepath.Base(path), err)
 		}
 		return poster, nil
 	}

@@ -134,7 +134,7 @@ func TestPairPart(t *testing.T) {
 	if _, ok := pairedPart("agent", key); ok {
 		t.Error("paired again, the key before still works")
 	}
-	if !strings.HasSuffix(logTail()[len(logTail())-1], "the Mac build-mac: paired again, its key before no longer works") {
+	if !strings.HasSuffix(logTail()[len(logTail())-1], "the computer build-mac: paired again, its key before no longer works") {
 		t.Errorf("pairing again isn't logged: %s", logTail()[len(logTail())-1])
 	}
 	if _, err := forgetPart("agent", "build-mac"); err != nil {
@@ -158,7 +158,7 @@ func TestPortalPairPart(t *testing.T) {
 	b := newBrowser(t, server)
 	b.signIn()
 	_, _, page := b.get("/portal/setup")
-	if strings.Count(page, `action="/portal/pair-part"`) != 2 || partCommandLine.MatchString(page) {
+	if strings.Count(page, `action="/portal/pair-part#`) != 2 || partCommandLine.MatchString(page) {
 		t.Fatalf("the setup page, before the buttons:\n%s", page)
 	}
 	csrf := csrfOf(t, page)
@@ -170,9 +170,12 @@ func TestPortalPairPart(t *testing.T) {
 	}
 	status, _, page := b.post("/portal/pair-part", url.Values{"csrf": {csrf}, "kind": {"agent"}})
 	m := partCommandLine.FindStringSubmatch(page)
-	if status != http.StatusOK || m == nil || strings.Count(page, `action="/portal/pair-part"`) != 1 ||
+	if status != http.StatusOK || m == nil || strings.Count(page, `action="/portal/pair-part#node"`) != 1 ||
 		!strings.Contains(page, "ringback-hub pair agent</code> makes one too") {
-		t.Fatalf("the Mac's button: %d\n%s", status, page)
+		t.Fatalf("the computers' button: %d\n%s", status, page)
+	}
+	if !strings.Contains(page, `id="mac" open>`) {
+		t.Error("the computers' part, with its code, isn't open")
 	}
 	if _, err := pairPartWith(m[1], "agent", "build-mac"); err != nil {
 		t.Errorf("the portal's code: %v", err)

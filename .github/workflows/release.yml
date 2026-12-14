@@ -43,6 +43,7 @@ jobs:
           go-version-file: hub/go.mod
           cache: false
       - run: release/pack.sh hub dist
+      - run: release/pack.sh agent dist
       - run: release/pack.sh speech dist
       - uses: actions/upload-artifact@v7
         with:

@@ -188,7 +188,7 @@ func ringbackForm(w http.ResponseWriter, r *http.Request, s *portalSession, base
 	mac, value := r.PostFormValue("mac"), r.PostFormValue("ringback")
 	session := fullSession(mac, r.PostFormValue("session"))
 	if (value != "on" && value != "off") || session == "" {
-		base.Title, base.Data = "That session isn't running", "It may have ended, or its Mac gone to sleep. Go back to Sessions and try again."
+		base.Title, base.Data = "That session isn't running", "It may have ended, or its computer gone to sleep. Go back to Sessions and try again."
 		render(w, http.StatusNotFound, "message", base)
 		return
 	}
@@ -320,7 +320,7 @@ func startData() startPage {
 	sort.Strings(page.Silent)
 	switch {
 	case len(linked) == 0:
-		page.Empty = "No Mac is awake and linked to the hub."
+		page.Empty = "No computer with sessions is awake and linked to the hub."
 	case len(page.Projects) == 0 && len(page.Silent) == 0:
 		page.Empty = "Projects show here once a Claude Code session has run in them."
 	}
@@ -341,7 +341,7 @@ func startForm(w http.ResponseWriter, r *http.Request, s *portalSession, base pa
 		}
 		sessionsMu.Unlock()
 		if session == "" {
-			base.Title, base.Data = "That session isn't startOffered any more", "Go back to Start a Session, which asks the Macs again, and try again."
+			base.Title, base.Data = "That session isn't startOffered any more", "Go back to Start a Session, which asks the computers again, and try again."
 			render(w, http.StatusNotFound, "message", base)
 			return
 		}

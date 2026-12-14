@@ -1,8 +1,9 @@
 package main
 
-// The agent as a service, on macOS: `install` writes a launchd agent that starts it at login
-// and again whenever it stops, and starts it now; `uninstall` stops it and takes it away.
-// Installing again, as after copying a new binary over the old, restarts it.
+// The agent as a service: on macOS, `install` writes a launchd agent that starts it at login
+// and again whenever it stops, and starts it now; on Linux, a systemd user service that starts
+// it at boot (systemd.go). `uninstall` stops it and takes it away. Installing again, as after
+// copying a new binary over the old, restarts it.
 
 import (
 	"encoding/xml"
@@ -24,18 +25,18 @@ var (
 )
 
 func installService() {
-	if runtime.GOOS != "darwin" {
-		fail("install sets the agent up with launchd, on macOS.")
+	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" {
+		fail("install sets the agent up with launchd on macOS, or systemd on Linux. Elsewhere, run `ringback-agent serve` from your service manager.")
 	}
 	configPath := expand("~/.config/ringback/agent.toml")
 	config, err := loadConfig(configPath)
 	if err != nil {
-		fail("No config at " + configPath + ": pair this Mac with the hub first (`ringback-agent pair`), or copy agent/agent.example.toml there and fill it in.")
+		fail("No config at " + configPath + ": pair this computer with the hub first (`ringback-agent pair`), or copy agent/agent.example.toml there and fill it in.")
 	}
 	if config["hub"] == "" || (config["key"] == "" && (config["token"] == "" || strings.Contains(config["token"], "…"))) {
 		fail("The config at " + configPath + " needs hub and key, which `ringback-agent pair` writes, or the hub's token.")
 	}
-	// launchd starts it with a bare PATH, and on a call it runs `claude`.
+	// launchd and systemd start it with a bare PATH, and on a call it runs `claude`.
 	claude, err := exec.LookPath("claude")
 	if err != nil {
 		fail("Can't find claude on your PATH: install Claude Code first, or run install from a shell that has it.")
@@ -47,13 +48,12 @@ func installService() {
 	if err != nil {
 		fail("Can't tell where this binary is: " + err.Error())
 	}
-	stopService()
-	// An agent started by hand would keep the sessions' socket.
-	socket := expand("~/.local/state/ringback/voice.sock")
-	if conn, err := net.DialTimeout("unix", socket, time.Second); err == nil {
-		conn.Close()
-		fail("An agent already answers on " + socket + ", such as one started by hand: stop it, then install again.")
+	if runtime.GOOS == "linux" {
+		installSystemd(exe, filepath.Dir(claude))
+		return
 	}
+	stopService()
+	socketFree()
 	for _, dir := range []string{filepath.Dir(servicePlist), filepath.Dir(serviceLog)} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			fail(err.Error())
@@ -73,7 +73,21 @@ func installService() {
 	fmt.Println("Its log is " + serviceLog + ". `ringback-agent uninstall` stops it.")
 }
 
+// socketFree fails if an agent answers on the sessions' socket, such as one started by hand,
+// which would keep it from the service.
+func socketFree() {
+	socket := expand("~/.local/state/ringback/voice.sock")
+	if conn, err := net.DialTimeout("unix", socket, time.Second); err == nil {
+		conn.Close()
+		fail("An agent already answers on " + socket + ", such as one started by hand: stop it, then install again.")
+	}
+}
+
 func uninstallService() {
+	if runtime.GOOS == "linux" {
+		uninstallSystemd()
+		return
+	}
 	stopService()
 	if err := os.Remove(servicePlist); err != nil && !os.IsNotExist(err) {
 		fail(err.Error())

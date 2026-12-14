@@ -52,7 +52,7 @@ struct ModelChoices: Codable, Equatable {
         if names.count > 1 {
             return macs.filter { !$0.default.isEmpty }.map { "\($0.default) on \($0.name)" }.joined(separator: ", ")
         }
-        return names.first.map { "\($0), as in your sessions" } ?? "The model Claude Code uses on your Mac"
+        return names.first.map { "\($0), as in your sessions" } ?? "The model Claude Code uses on your computer"
     }
 
     /// What calls use, for Settings' row: "Default (Opus 5.5)", or "Sonnet 5.5".
@@ -151,10 +151,10 @@ struct ModelPicker: View {
     private func defaultName(_ choices: ModelChoices) -> String { choices.label }
 
     private var footer: String {
-        var lines = ["The model Claude talks to you with on calls. The list comes from Claude Code on your Macs. Changes apply from the next call."]
+        var lines = ["The model Claude talks to you with on calls. The list comes from Claude Code on your computers. Changes apply from the next call."]
         if let choices {
             if reached && choices.macs.isEmpty {
-                lines = ["No Mac is linked to your hub yet. Your models show here once one is."]
+                lines = ["No computer is linked to your hub yet. Your models show here once one is."]
             }
             let iso = ISO8601DateFormatter()
             for mac in choices.macs where !mac.linked {

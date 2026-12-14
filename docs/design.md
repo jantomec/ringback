@@ -1096,8 +1096,15 @@ every 5 s by a small script, with no framework; light and dark, and laid out for
   pages name a session by the start of its ID, as they do a call, and the hub finds the whole
   one in what the Mac last said.
 - **Log:** the hub's last 500 lines, newest first.
-- **Setup:** how to add a speech node, a Mac, the phone and Apple push, with each link's
-  address and token from `hub.toml` (hidden until shown, with a copy button).
+- **Setup:** a checklist of the parts, in a fixed order, the needed ones first (Apple push,
+  computers, the phone), then the optional ones (a speech node, passkeys), with how many of the
+  needed are set up. A part still to do is open with its steps; a done one is closed, with a tick
+  and the word Done; an optional one not set up is closed and says Optional; a link to a part
+  (from the map, or after signing in to add a passkey) opens it. One `<details>` each, so it
+  works without the script; the state is a word, not the tick alone (GOV.UK's task list, whose
+  research found a tick alone unclear; Shopify's and Ghost's setup guides close what's done and
+  keep the order). The steps give each link's address and token from `hub.toml` (hidden until
+  shown, with a copy button).
 - **Pair this phone** (`/portal/pair`): opened on the iPhone, from the app's "Pair this iPhone"
   banner or by hand. Signed out, it signs you in first and comes back. Its one button makes a
   one-time pairing code and opens Ringback with it at once (`ringback://pair?hub=…&code=…`,
@@ -1519,6 +1526,12 @@ how things look):
   before its state folder was made (it does now). Not yet: a call through them; an Intel Mac
   (each binary's Intel half hasn't run); and the portal's Status and Setup with a release's
   hub, which the hub's tests check;
+- the agent on Linux (2026-12-14): its tests pass there (a PDF's picture with the machine's
+  `pdftoppm`), and on the Linux machine that runs the hub, its archive, packed there, installed
+  with the release's `install.sh` from those files, paired with a throwaway hub's code,
+  installed as a systemd user service (linked at once), installed again (restarted) and
+  uninstalled, all taken away after. Not yet: a session on Linux placing a call through it,
+  with a real `claude`;
 - a model's live view, through the real hub, agent and Apple's renderer on one Mac, with a
   stand-in phone decoding the video (`tools/view-check`): the first frame 0.15 s after the
   phone opens it, a turn of the camera changing the picture 0.05 s after it's sent, the
@@ -1618,8 +1631,8 @@ host unable to read their calls.
   Anthropic, as it does now. With a speech node it can't be end to end: the node has to hear
   you.
 - [ ] **Releases: the parts ready-built** (Installing, `release/README.md`). A tag builds the
-  hub (macOS, Linux x86-64), the agent with the mod and Apple's renderer (macOS) and the speech
-  node (Linux x86-64) on GitHub's machines and publishes them with `install.sh`: on each machine
+  hub (macOS, Linux x86-64), the agent with the mod (macOS, with Apple's renderer, and Linux
+  x86-64) and the speech node (Linux x86-64) on GitHub's machines and publishes them with `install.sh`: on each machine
   one line installs or updates its parts by name, with no copy of the repository, Go or a
   compiler, and starts each as a service once it's set up. Not signed: they're for your own
   machines. v0.1.0 is out (2026-12-12), and the hub, the speech node and a Mac's agent run from
@@ -1642,8 +1655,10 @@ host unable to read their calls.
   and play live, rendered on its own computer, with Apple's renderer on a Mac.
 - [ ] **3D models on Linux:** OpenUSD's renderer renders a model's picture on Linux (checked on
   a workstation with an NVIDIA card) but can't stream its live view yet, which needs `serve`
-  in `ringback-render`, encoding H.264 there (NVENC); and the agent needs a service on Linux
-  (systemd, as the hub's and the speech node's), with the mod in its sessions.
+  in `ringback-render`, encoding H.264 there (NVENC). The agent itself runs on Linux now, as a
+  systemd user service, with the mod from a release (2026-12-14); it can't start a session from
+  the phone there (that opens Ghostty through AppleScript), and makes pictures of PNG, JPEG and
+  GIF itself, of a PDF with `pdftoppm` and of a clip with `ffmpeg`.
 - [ ] **The call history in iCloud,** rather than on the phone only.
 - [ ] **Ending a call by voice** (Ending the call): when you say goodbye, the voice says it back
   and hangs up; when only the session's work is left, it says what you agreed and what the

@@ -160,5 +160,5 @@ func modelLine() string {
 			return str(r, "name")
 		}
 	}
-	return s.Choice + " (no Mac offers it, so calls use the default)"
+	return s.Choice + " (no computer offers it, so calls use the default)"
 }

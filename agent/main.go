@@ -24,22 +24,23 @@ import (
 const usage = `usage: ringback-agent install | uninstall | serve [--socket PATH] [--config PATH]
        | pair HUB CODE | mcp SOCKET [TOOL...] | version
 
-  install  run the agent as a service (a launchd agent), with the default socket and
-           config: now, at login, and again whenever it stops; again after updating the
-           binary, to restart it; uninstall stops it and takes it away
-  serve    place this Mac's sessions' calls through the hub, and talk on them with Claude.
+  install  run the agent as a service (a launchd agent on macOS, a systemd user service on
+           Linux), with the default socket and config: now, at login or boot, and again
+           whenever it stops; again after updating the binary, to restart it; uninstall
+           stops it and takes it away
+  serve    place this computer's sessions' calls through the hub, and talk on them with Claude.
            Sessions' mods reach it at PATH (default ~/.local/state/ringback/voice.sock).
            The config (default ~/.config/ringback/agent.toml) says:
              hub = "10.0.0.1:8787"   the hub's address and port, as its listen, or
                                      its URL
-             key = "…"               this Mac's own key, which pair writes
+             key = "…"               this computer's own key, which pair writes
              token = "…"             or the hub's [tokens] agent, before pairing
              ca = "…"                a CA to trust for the hub's certificate
-             name = "…"              this Mac, for the hub's log (default: on macOS its
+             name = "…"              this computer, for the hub's log (default: on macOS its
                                      local host name, as set in Sharing; elsewhere its
                                      host name)
-  pair     pair this Mac with the hub, with a one-time code from its portal (Setup) or
-           ringback-hub pair agent: writes the hub's address and this Mac's key into the
+  pair     pair this computer with the hub, with a one-time code from its portal (Setup) or
+           ringback-hub pair agent: writes the hub's address and this computer's key into the
            config, making it if there's none
   mcp      the voice's tools for Claude Code, relayed to the call over SOCKET (the model
            starts it)

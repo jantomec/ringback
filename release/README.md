@@ -12,6 +12,7 @@ built with Xcode for your own developer account (setup step 7).
 | `ringback-hub-darwin-universal.tar.gz` | a hub on macOS 13 or later, Apple silicon or Intel | `ringback-hub`, `hub.example.toml` |
 | `ringback-hub-linux-amd64.tar.gz` | a hub on Linux x86-64 | `ringback-hub`, `hub.example.toml` |
 | `ringback-agent-darwin-universal.tar.gz` | each Mac that runs sessions | `ringback-agent`, `ringback-render-apple` (Apple's renderer), `mod/`, `agent.example.toml` |
+| `ringback-agent-linux-amd64.tar.gz` | each Linux x86-64 computer that runs sessions | `ringback-agent`, `mod/`, `agent.example.toml` |
 | `ringback-speech-linux-amd64.tar.gz` | the speech node | `ringback-speech`, its `install.sh`, `speech.example.toml`, `voices/` |
 | `install.sh` | every machine | the installer, with the release's repository and tag written in |
 | `SHA256SUMS` | | each file's SHA-256, which `install.sh` checks |
@@ -21,7 +22,7 @@ the machine, so a machine can hold several, and for the platform, with Go's name
 (`darwin`, `linux`) and the processor (`amd64`, `arm64`, or `universal` for a Mac binary with
 both). Another platform is one more `release/pack.sh` run in the workflow, on a runner of that
 kind, with its case in `pack.sh` and `install.sh`; the part has to run as a service there too
-(the agent uses launchd, so it's macOS only so far). The Linux binaries are built on Ubuntu
+(launchd on macOS, systemd on Linux). The Linux binaries are built on Ubuntu
 24.04, so they need its C library (glibc 2.39) or a newer one.
 
 The binaries aren't signed with a Developer ID or notarized: they're for your own machines, and
@@ -37,8 +38,8 @@ git tag v0.2.0 && git push origin v0.2.0
 ```
 
 [`.github/workflows/release.yml`](../.github/workflows/release.yml) builds each part on the
-kind of machine it's for (`release/pack.sh`: the hub and the agent on macOS, the hub and the
-speech node on Ubuntu), then publishes the archives, `SHA256SUMS` and `install.sh` as the
+kind of machine it's for (`release/pack.sh`: the hub and the agent on macOS, the hub, the agent
+and the speech node on Ubuntu), then publishes the archives, `SHA256SUMS` and `install.sh` as the
 tag's release. Each binary is built as the release: `ringback-hub version` (and the agent's and
 the node's) prints its tag, the agent and the node send it in their hello, and the portal's
 Status shows what each part runs. The hub also knows its repository, so the portal's Setup
@@ -53,8 +54,8 @@ A tag with a hyphen, such as `v0.2.0-rc.1`, is published as a pre-release, which
 Run the workflow by hand (the repository's Actions, release, Run workflow): it builds the
 archives and keeps them with the run, without publishing them.
 
-Or build the parts for this machine (a Mac: `hub` and `agent`; Linux x86-64: `hub` and
-`speech`), and install them from that folder, into a home folder of their own, where nothing is
+Or build the parts for this machine (a Mac: `hub` and `agent`; Linux x86-64: `hub`, `agent`
+and `speech`), and install them from that folder, into a home folder of their own, where nothing is
 set up, so no service starts:
 
 ```sh

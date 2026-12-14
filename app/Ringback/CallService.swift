@@ -467,7 +467,7 @@ final class CallService: NSObject, CXProviderDelegate {
         }
         Switchboard.report(
             callID: callID, event: "called contact",
-            extra: ["note": "the Mac no longer remembers the call, so it calls session \(contact.session.prefix(8))"])
+            extra: ["note": "the computer no longer remembers the call, so it calls session \(contact.session.prefix(8))"])
         await offerContact(uuid, callID, contact)
     }
 
@@ -508,7 +508,7 @@ final class CallService: NSObject, CXProviderDelegate {
             audioFailed(uuid, callID, refused.localizedDescription, note: offerNote(uuid))
             state.callBackProblem = refused.reason == "not listening"
                 ? "\(contact.project) isn't listening any more: ringback is off in that session, or it has ended."
-                : "\(contact.project)'s Mac didn't take the call."
+                : "\(contact.project)'s computer didn't take the call."
             end(uuid)
             await state.refreshContacts()
         }

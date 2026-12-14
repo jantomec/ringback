@@ -76,7 +76,7 @@ func TestChoiceKeptAndGone(t *testing.T) {
 	if choice := keepModels("Desk", offered("opus")); choice != "sonnet" {
 		t.Errorf("a Mac's list doesn't change the choice: %q", choice)
 	}
-	if got := modelLine(); got != "sonnet (no Mac offers it, so calls use the default)" {
+	if got := modelLine(); got != "sonnet (no computer offers it, so calls use the default)" {
 		t.Errorf("a choice that's gone: %q", got)
 	}
 }

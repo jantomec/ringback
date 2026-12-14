@@ -84,10 +84,10 @@
       <div class="meta"><span class="on-mac" title="{{.Mac}}"><svg class="ic" aria-hidden="true"><use href="#m-mac"/></svg><span class="mac-name">{{.Mac}}</span></span>{{with .Since}}<span>{{.}}</span>{{end}}</div>
     </div>
   {{- else}}
-    <div class="row empty">No session is listening. In a Claude Code session on a linked Mac, <code>/ringback</code> turns calling on.</div>
+    <div class="row empty">No session is listening. In a Claude Code session on a linked computer, <code>/ringback</code> turns calling on.</div>
   {{- end}}
   </div>
-  <p class="foot">The Claude Code sessions with ringback on, and the Mac each runs on. <a href="/portal/sessions">All sessions</a>, with those running with ringback off, and starting one.</p>
+  <p class="foot">The Claude Code sessions with ringback on, and the computer each runs on. <a href="/portal/sessions">All sessions</a>, with those running with ringback off, and starting one.</p>
 </section>
 
 <section id="phones">
@@ -122,13 +122,13 @@
   {{- end}}
   </div>
   <p class="foot">A node loads its models when a call is coming and lets them go a minute after.</p>
-  <h2>Macs</h2>
+  <h2>Computers</h2>
   <div class="group">
   {{- range .Macs}}{{template "partrow" (part $.CSRF .)}}{{- else}}
-    <div class="row empty">No Mac has linked yet. <a href="/portal/setup#mac">Add one</a></div>
+    <div class="row empty">No computer with sessions has linked yet. <a href="/portal/setup#mac">Add one</a></div>
   {{- end}}
   </div>
-  <p class="foot">A Mac drops off while it sleeps and links again when it wakes. Forget a node or a Mac only once it's gone for good. Unpair one that's linked with its own key to close its link and keep it from linking again until it pairs again.</p>
+  <p class="foot">A computer drops off while it sleeps and links again when it wakes. Forget a node or a computer only once it's gone for good. Unpair one that's linked with its own key to close its link and keep it from linking again until it pairs again.</p>
 </section>
 </div>
 {{end}}{{end}}

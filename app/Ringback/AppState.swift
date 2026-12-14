@@ -320,7 +320,7 @@ final class AppState {
                 switching[session] = nil
                 if s.on { confirmations += 1 }
             } else if Date.now.timeIntervalSince(s.at) > Switching.patience {
-                switching[session]?.problem = String(localized: "\(s.mac) didn't confirm. Try again, or check the session on the Mac.")
+                switching[session]?.problem = String(localized: "\(s.mac) didn't confirm. Try again, or check the session on its computer.")
                 failures += 1
             }
         }

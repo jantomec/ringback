@@ -38,10 +38,10 @@ func pairForm(w http.ResponseWriter, r *http.Request, s *portalSession, base pag
 
 // partPairForm makes a one-time code that pairs a speech node or a Mac, and shows the Setup
 // page with the command that pairs it, run there.
-func partPairForm(w http.ResponseWriter, r *http.Request, s *portalSession, base page) {
+func partPairForm(w http.ResponseWriter, r *http.Request, a *portalAccount, s *portalSession, base page) {
 	kind := r.PostFormValue("kind")
 	if partKinds[kind] == "" {
-		http.Error(w, "needs a speech node or a Mac", http.StatusBadRequest)
+		http.Error(w, "needs a speech node or a computer with sessions", http.StatusBadRequest)
 		return
 	}
 	stateMu.Lock()
@@ -53,7 +53,7 @@ func partPairForm(w http.ResponseWriter, r *http.Request, s *portalSession, base
 		return
 	}
 	log("portal: " + s.name + " made a code to pair a " + partKinds[kind] + ", from " + address(r))
-	view := setupData()
+	view := setupData(a)
 	view.PairKind, view.PairCommand, view.PairUntil = kind, partCommand(kind, code), expires.Local().Format("15:04")
 	base.Title, base.Page, base.Data, base.Hold = "Setup", "setup", view, currentHold()
 	render(w, http.StatusOK, "setup", base)

@@ -20,7 +20,7 @@ import (
 var partKeysPath = filepath.Join(stateDir, "parts.json")
 
 // partKinds are the parts that pair, as their links name them, and as people do.
-var partKinds = map[string]string{"agent": "Mac", "speech": "speech node"}
+var partKinds = map[string]string{"agent": "computer", "speech": "speech node"}
 
 type partKey struct {
 	Key    string `json:"key"` // its hash

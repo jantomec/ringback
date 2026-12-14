@@ -104,7 +104,7 @@ struct SessionsView: View {
                 Button("Keep It On", role: .cancel) {}
             } message: { contact in
                 Text(state.waiting.first { $0.session == contact.session }?.question == true
-                     ? "Its question goes to the terminal on the Mac, and its waiting call won't ring."
+                     ? "Its question goes to the terminal on its computer, and its waiting call won't ring."
                      : "Its waiting call won't ring.")
             }
             .refreshable { await state.refreshContacts() }
@@ -381,7 +381,7 @@ struct SessionDetailsView: View {
                     if let since = contact.since {
                         LabeledContent("Ringback On Since", value: "\(since.dayLabel), \(since.formatted(date: .omitted, time: .shortened))")
                     }
-                    LabeledContent("Mac", value: contact.mac ?? contact.voice.host() ?? contact.voice.absoluteString)
+                    LabeledContent("Computer", value: contact.mac ?? contact.voice.host() ?? contact.voice.absoluteString)
                     LabeledContent("Session", value: String(contact.session.prefix(8)))
                 }
                 ShownSection(items: state.shown.filter { $0.session == contact.session }, state: state)

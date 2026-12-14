@@ -282,7 +282,7 @@ func statusData() statusView {
 		return strings.ToLower(v.Sessions[i].Project) < strings.ToLower(v.Sessions[j].Project)
 	})
 	if len(m.Macs) == 0 {
-		m.Macs = []mapPart{{Kind: "mac", State: "unset", Name: "Mac", Sub: "Not set up", Setup: "mac", Wire: "unset"}}
+		m.Macs = []mapPart{{Kind: "mac", State: "unset", Name: "Computer", Sub: "Not set up", Setup: "mac", Wire: "unset"}}
 	}
 
 	// Speech nodes: those linked, then those gone, which is a problem: calls need them.
@@ -532,13 +532,13 @@ func statusData() statusView {
 	}
 	switch macs := len(agentList); {
 	case macs == 0 && len(seen["agent"]) == 0:
-		detail = append(detail, "No Mac linked yet")
+		detail = append(detail, "No computer with sessions linked yet")
 	case macs == 0:
-		detail = append(detail, "No Mac linked: they're asleep or off")
+		detail = append(detail, "No computer with sessions linked: they're asleep or off")
 	case sessions == 0:
-		detail = append(detail, "No session listening on "+plural(macs, "Mac", "Macs"))
+		detail = append(detail, "No session listening on "+plural(macs, "computer", "computers"))
 	default:
-		detail = append(detail, plural(sessions, "session", "sessions")+" listening on "+plural(macs, "Mac", "Macs"))
+		detail = append(detail, plural(sessions, "session", "sessions")+" listening on "+plural(macs, "computer", "computers"))
 	}
 	v.Detail = strings.Join(detail, ". ") + "."
 	v.Waiting = waitingViews(waitingCalls)

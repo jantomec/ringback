@@ -539,3 +539,53 @@ func TestRecentCalls(t *testing.T) {
 		t.Errorf("a live call from a Mac: %+v", latest)
 	}
 }
+
+// Setup is a checklist: a part still to do is open and says To do; a done one is closed, with
+// a tick and Done; an optional one not set up is closed and says Optional; and a part whose
+// pairing code was just made is open, done or not.
+func TestSetupChecklist(t *testing.T) {
+	render := func(v setupView) string {
+		t.Helper()
+		var out strings.Builder
+		if err := portalPages["setup"].ExecuteTemplate(&out, "base", page{CSRF: "c", User: "ana", Data: v}); err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
+	}
+	part := func(page, id string) (open bool, summary string) {
+		t.Helper()
+		start := strings.Index(page, `id="`+id+`"`)
+		if start < 0 {
+			t.Fatalf("no part %s", id)
+		}
+		end := start + strings.Index(page[start:], "</summary>")
+		return strings.HasPrefix(page[start+len(`id="`+id+`"`):], " open>"), page[start:end]
+	}
+	fresh := setupData(nil)
+	if !strings.HasPrefix(fresh.Progress, "0 of the 3 parts calls need are set up.") {
+		t.Errorf("fresh, the progress: %q", fresh.Progress)
+	}
+	page := render(fresh)
+	for id, want := range map[string]string{"push": "To do", "mac": "To do", "phone": "To do", "node": "Optional", "passkeys": "Optional"} {
+		open, summary := part(page, id)
+		if open != (want == "To do") || !strings.Contains(summary, ">"+want+"</span>") || strings.Contains(summary, "b-done") {
+			t.Errorf("fresh, %s: open %v, want %s:\n%s", id, open, want, summary)
+		}
+	}
+
+	done := fresh
+	done.Push, done.Mac, done.Phone = setupPart{true, "Set up."}, setupPart{true, "build-box is linked."}, setupPart{true, "iPhone is paired."}
+	done.Node, done.Passkey = setupPart{true, "gpu-box is linked."}, setupPart{true, "One passkey: iPhone."}
+	done.Progress = "Everything calls need is set up."
+	page = render(done)
+	for _, id := range []string{"push", "mac", "phone", "node", "passkeys"} {
+		open, summary := part(page, id)
+		if open || !strings.Contains(summary, ">Done</span>") || !strings.Contains(summary, `<svg class="tick" aria-hidden="true"><use href="#b-done"/>`) {
+			t.Errorf("done, %s: open %v:\n%s", id, open, summary)
+		}
+	}
+	done.PairKind, done.PairCommand = "speech", "~/ringback-speech/bin/ringback-speech pair https://hub CODE"
+	if open, _ := part(render(done), "node"); !open {
+		t.Error("a speech node's pairing code, in a closed part")
+	}
+}

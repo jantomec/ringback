@@ -111,7 +111,7 @@ struct StartSessionSheet: View {
                 "Nothing to Start", systemImage: "terminal",
                 description: Text(
                     (macs ?? []).isEmpty
-                        ? "No Mac is awake and linked to your hub."
+                        ? "No computer is awake and linked to your hub."
                         : "Projects show here once a session in them has had ringback on."))
         } else {
             List {
@@ -124,7 +124,7 @@ struct StartSessionSheet: View {
                     if !silent.isEmpty {
                         Text("\(silent.formatted(.list(type: .and))) didn't answer.")
                     } else {
-                        Text("Macs that are asleep or offline aren't listed.")
+                        Text("Computers that are asleep or offline aren't listed.")
                     }
                 }
             }

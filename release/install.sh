@@ -3,7 +3,7 @@
 # the repository (docs/setup.md). Each goes where a build from the repository puts it, so the
 # two ways mix, and the binary it replaces is kept beside it as .previous:
 #   hub     ~/.local/bin/ringback-hub, and on a first install ~/.config/ringback/hub.toml
-#   agent   ~/.local/bin/ringback-agent, Apple's renderer beside it, and the ringback mod in
+#   agent   ~/.local/bin/ringback-agent, on macOS Apple's renderer beside it, and the ringback mod in
 #           ~/.claude/skills/ringback, which every Claude Code session loads
 #   speech  ~/ringback-speech, with what its install.sh fetches (2.7 GB), the binary in bin/
 # Once a part is set up (the hub's config filled in, the agent or node paired), it's started

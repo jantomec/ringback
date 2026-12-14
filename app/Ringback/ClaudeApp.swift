@@ -38,7 +38,7 @@ enum ClaudeApp {
                 Switchboard.report(callID: call.id, event: "claude app")
             } else {
                 let error = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? String
-                state.callBackProblem = refusals[error ?? ""] ?? "The Mac that's calling didn't take it (HTTP \(status))."
+                state.callBackProblem = refusals[error ?? ""] ?? "The computer that's calling didn't take it (HTTP \(status))."
             }
         } catch {
             state.callBackProblem = unreachable

@@ -343,7 +343,7 @@ func (m mapModel) narrow() mapView {
 	}
 	caption := macsCaption(m.Macs)
 	if hidden > 0 {
-		caption = fmt.Sprintf("%d Macs: %d shown, %s", len(m.Macs), len(macs), strings.TrimPrefix(more(hidden, asleep), "and "))
+		caption = fmt.Sprintf("%d computers: %d shown, %s", len(m.Macs), len(macs), strings.TrimPrefix(more(hidden, asleep), "and "))
 	}
 	if caption != "" {
 		v.Texts = append(v.Texts, mapText{hubX, capY, caption, "cap", "middle"})
@@ -439,11 +439,11 @@ func (m mapModel) narrow() mapView {
 func macsCaption(macs []mapPart) string {
 	switch {
 	case len(macs) > 1:
-		return "Macs"
+		return "Computers"
 	case macs[0].Setup != "":
 		return ""
 	}
-	return "Mac"
+	return "Computer"
 }
 
 // speechCaption names the speech nodes, unless the only one is the one not set up.

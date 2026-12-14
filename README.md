@@ -19,7 +19,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/iPhone-iOS_26+-1f2328?style=flat-square" alt="iPhone on iOS 26 or later">
-  <img src="https://img.shields.io/badge/sessions-macOS-1f2328?style=flat-square" alt="Claude Code sessions on a Mac">
+  <img src="https://img.shields.io/badge/sessions-macOS_or_Linux-1f2328?style=flat-square" alt="Claude Code sessions on macOS or Linux">
   <img src="https://img.shields.io/badge/speech-Linux_+_NVIDIA,_or_the_iPhone-1f2328?style=flat-square" alt="Speech on a Linux machine with an NVIDIA GPU, or on the iPhone itself">
   <img src="https://img.shields.io/badge/license-MIT-1f2328?style=flat-square" alt="MIT license">
 </p>
@@ -47,7 +47,7 @@ ours in between.
 - **Keeps your hours.** Outside work hours, or while you've paused calls, they wait in the app.
 - **Calls back.** Any session with ringback on is one tap away.
 - **Shows you what a call can't say:** images, PDFs, clips and 3D models, which render live on
-  your Mac as you turn them on the phone.
+  the computer that runs the session as you turn them on the phone.
 
 ## The app
 
@@ -67,18 +67,18 @@ says what.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/how-it-works-dark.png">
-    <img src="docs/images/how-it-works-light.png" width="820" alt="Claude Code sends a briefing to the agent on the same Mac, which asks the hub to ring; the hub pushes to the iPhone and carries your voice; the speech node beside the hub hears you and speaks; your words go between the hub and the agent, whose Haiku answers, and what you said goes back to the session">
+    <img src="docs/images/how-it-works-light.png" width="820" alt="Claude Code sends a briefing to the agent on the same computer, which asks the hub to ring; the hub pushes to the iPhone and carries your voice; the speech node beside the hub hears you and speaks; your words go between the hub and the agent, whose Haiku answers, and what you said goes back to the session">
   </picture>
 </p>
 
 - A **mod** in each Claude Code session writes a short briefing when a turn ends and hands it
-  to the **agent** on that Mac.
+  to the **agent** on that computer.
 - The agent asks the **hub**, a small always-on service, to ring your **iPhone**.
 - On the call, your voice goes through the hub to the **speech node**, a machine with a GPU
   that hears and speaks. Without one, the iPhone does that itself.
 - The agent answers you through Claude Code and passes on what you ask the session to do.
 
-The Macs and the speech node only dial out to the hub, and the phone talks only to the hub.
+The computers with sessions and the speech node only dial out to the hub, and the phone talks only to the hub.
 The details, and why it's built this way, are in [docs/design.md](docs/design.md).
 
 ## Get started
@@ -86,7 +86,8 @@ The details, and why it's built this way, are in [docs/design.md](docs/design.md
 You need:
 
 - an always-on Mac or Linux server for the hub;
-- Claude Code on each Mac where you run sessions, on a subscription that includes Opus;
+- Claude Code on each computer where you run sessions, macOS or Linux, on a subscription that
+  includes Opus;
 - an iPhone on iOS 26 or later, a Mac with Xcode, and a paid Apple Developer account;
 - a private network that all of them reach, the phone included on mobile data;
 - optionally, a Linux machine with an NVIDIA GPU (about 5 GB of GPU memory) for better
@@ -101,7 +102,7 @@ curl -fsSL https://github.com/jantomec/ringback/releases/latest/download/install
 # the speech node, on the GPU machine (optional)
 curl -fsSL https://github.com/jantomec/ringback/releases/latest/download/install.sh | sh -s -- speech
 
-# the agent and the Claude Code mod, on each Mac where you run sessions
+# the agent and the Claude Code mod, on each computer where you run Claude Code (macOS or Linux)
 curl -fsSL https://github.com/jantomec/ringback/releases/latest/download/install.sh | sh -s -- agent
 ```
 
@@ -132,7 +133,7 @@ tested, the known limits and what's next are in [docs/design.md](docs/design.md)
 | `mod/` | The Claude Code mod (TypeScript) that adds `/ringback` |
 | `hub/` | The hub (Go): push, waiting calls, and the call's audio |
 | `speech/` | The speech node (Go, sherpa-onnx on CUDA) |
-| `agent/` | The agent (Go): each Mac's sessions, and the call's model through Claude Code |
+| `agent/` | The agent (Go): each computer's sessions, and the call's model through Claude Code |
 | `render/` | The 3D renderers (C++, Swift) |
 | `tools/` | The checks and measurements behind the design |
 | `release/` | The release builds and the installer |
