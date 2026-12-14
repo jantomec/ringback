@@ -66,7 +66,7 @@ build=$(git rev-list --count HEAD)
 commit=$(git rev-parse --short HEAD)
 team=$(sed -n 's/^RINGBACK_TEAM_ID *= *\([A-Z0-9]*\).*/\1/p' Config/Local.xcconfig | head -1)
 
-echo "Building build $build, of $commit…"
+echo "Building build $build, of ${commit}…"
 xcodegen generate --quiet
 # Debug, as the checks and Xcode build it: its pushes come from Apple's sandbox, which the app
 # tells the hub (Switchboard.environment), as its development signing has them.
