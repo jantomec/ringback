@@ -46,20 +46,21 @@ trap 'rm -rf "$work"' EXIT
 printf 'Authorization: Bearer %s\n' "$key" > "$work/auth"  # not on the command line, where ps shows it
 chmod 600 "$work/auth"
 
-# What changed in the app since the hub's build: the subjects of the commits that touched app/.
+# What changed in the app since the hub's build: the subjects of the commits that touched app/,
+# other than this script.
 kept=$(curl -fsS --max-time 20 -H "@$work/auth" "$hub/app/build") || {
   echo "Can't reach your hub at $hub, or it refused this Mac's key." >&2
   exit 1
 }
 previous=$(printf '%s' "$kept" | sed -n 's/.*"commit":"\([0-9a-f]*\)".*/\1/p')
 if [ -n "$previous" ] && git cat-file -e "$previous^{commit}" 2>/dev/null; then
-  note=$(git log --no-merges --format='%s' "$previous..HEAD" -- . | head -8)
+  note=$(git log --no-merges --format='%s' "$previous..HEAD" -- . ':(exclude)publish.sh' | head -8)
   if [ -z "$note" ] && [ "$force" = false ]; then
     echo "Nothing in app/ changed since the hub's build (of $previous): nothing to upload. --force uploads anyway."
     exit 0
   fi
 else
-  note=$(git log -1 --no-merges --format='%s' -- .)
+  note=$(git log -1 --no-merges --format='%s' -- . ':(exclude)publish.sh')
 fi
 
 build=$(git rev-list --count HEAD)

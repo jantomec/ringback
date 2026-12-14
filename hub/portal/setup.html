@@ -64,12 +64,12 @@ token = "<span class="secret" data-secret="{{.AgentToken}}">••••••�
     <p class="about">The iPhone the calls ring, with the ringback app.</p>
     <div class="step"><span class="n">1</span><p>Install the app on the iPhone from Xcode, as the repository's <code>docs/setup.md</code> says{{if .PrivateHub}}, with the VPN it reaches this hub over, such as Nebula, on the phone too{{end}}. After that, a Mac uploads each new build to this hub, and the app offers it with Update.</p></div>
     {{- if .AppInstall}}
-    <p>On the iPhone, install the build on this hub, {{.AppAbout}}. iOS asks you to confirm, and Ringback closes while it installs.</p>
+    <p>On the iPhone, install the build on this hub, {{.AppAbout}}. iOS asks you to confirm, then installs it in place of the app, keeping its settings and pairing.</p>
     <p><a class="primary" href="{{.AppInstall}}">Install Ringback</a></p>
     {{- else if .AppWhy}}
     <p>This hub has the app's {{.AppAbout}}, but the iPhone can't install it from here: {{.AppWhy}}.</p>
     {{- end}}
-    <div class="step"><span class="n">2</span><p>In the Settings app, under Apps, Ringback, set the hub's Address, so the app can reach it:</p></div>
+    <div class="step"><span class="n">2</span><p>In the app's settings, from the gear at the top of Recents or Sessions, under Hub, set the hub's Address, so the app can reach it:</p></div>
     <pre class="code">{{.PhoneHub}}</pre>
     <div class="step"><span class="n">3</span><p>Open the app and allow notifications. Its banner says the hub needs the phone paired: tap Pair, sign in to this portal on the phone, and tap Pair this phone. Ringback opens and pairs, and the phone shows on the status page's map. To start from the portal instead, open <a href="/portal/pair">Pair this phone</a> on the iPhone.</p></div>
   </div>
