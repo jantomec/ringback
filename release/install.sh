@@ -141,7 +141,11 @@ speech() {
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-get SHA256SUMS "$tmp/SHA256SUMS" || die "Can't fetch release $release's SHA256SUMS."
+if [ -n "$from" ]; then
+    get SHA256SUMS "$tmp/SHA256SUMS" 2> /dev/null || die "$from has no SHA256SUMS: make it there with \`shasum -a 256 *.tar.gz > SHA256SUMS\`."
+else
+    get SHA256SUMS "$tmp/SHA256SUMS" || die "Can't fetch release $release's SHA256SUMS."
+fi
 for part; do
     name="ringback-$part-$os-$arch.tar.gz"
     want=$(awk -v name="$name" '$2 == name || $2 == "*" name { print $1 }' "$tmp/SHA256SUMS")
