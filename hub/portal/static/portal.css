@@ -702,6 +702,8 @@ button.primary:hover, a.primary:hover { background: color-mix(in srgb, var(--acc
 .alt { margin: 18px 0 0; text-align: center; font-size: 14px; }
 .steps-mini { margin: 6px 0 0; padding: 0 0 0 20px; color: var(--muted); font-size: 14px; text-align: left; }
 .steps-mini li + li { margin-top: 4px; }
+.card .steps { margin: 18px 0 0; padding: 0 0 0 22px; font-size: 15px; }
+.card .steps li + li { margin-top: 8px; }
 .message { max-width: 560px; }
 
 /* A tablet: the map becomes the tall one. */

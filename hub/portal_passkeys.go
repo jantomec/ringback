@@ -372,3 +372,27 @@ func passkeysData(a *portalAccount) ([]passkeyView, string) {
 	}
 	return views, ""
 }
+
+// passkeyHelpPage is where the sign-in page's passkey button goes while there's no passkey to
+// sign in with: how to add one, or why this hub can't use them. Signed in, it's Setup's
+// Passkeys; with a passkey, the sign-in page, whose button then signs in.
+func passkeyHelpPage(w http.ResponseWriter, r *http.Request, a *portalAccount) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	next := portalPath(r.URL.Query().Get("next"))
+	switch {
+	case signedIn(r, a) != nil:
+		http.Redirect(w, r, "/portal/setup#passkeys", http.StatusSeeOther)
+	case hasPasskeys(a):
+		login := "/portal/login"
+		if next != "" {
+			login += "?next=" + url.QueryEscape(next)
+		}
+		http.Redirect(w, r, login, http.StatusSeeOther)
+	default:
+		_, why := passkeyParty()
+		render(w, http.StatusOK, "passkey", page{Title: "Passkeys", Next: next, Data: why})
+	}
+}

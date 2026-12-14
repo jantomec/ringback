@@ -27,8 +27,8 @@ func TestPortalPasskeys(t *testing.T) {
 	b := newBrowser(t, server)
 
 	_, _, page := b.get("/portal/login")
-	if strings.Contains(page, "Sign in with a passkey") {
-		t.Fatal("the sign-in page offers a passkey before there is one")
+	if strings.Contains(page, "data-passkey-signin") || !strings.Contains(page, `href="/portal/passkey/help"`) {
+		t.Fatalf("before there's a passkey, the sign-in page's passkey button should say how to add one:\n%s", page)
 	}
 	csrf := b.signIn()
 	if _, _, page := b.get("/portal/setup"); !strings.Contains(page, "Add a passkey") || !strings.Contains(page, "data-passkey-add") {
@@ -77,8 +77,11 @@ func TestPortalPasskeys(t *testing.T) {
 	// Signing in with it.
 	b.post("/portal/logout", url.Values{"csrf": {csrf}})
 	_, _, page = b.get("/portal/login?next=/portal/sessions")
-	if !strings.Contains(page, "Sign in with a passkey") {
+	if !strings.Contains(page, "data-passkey-signin") || strings.Contains(page, "/portal/passkey/help") {
 		t.Fatal("the sign-in page doesn't offer the passkey")
+	}
+	if status, to, _ := b.get("/portal/passkey/help?next=/portal/sessions"); status != http.StatusSeeOther || to != "/portal/login?next=%2Fportal%2Fsessions" {
+		t.Errorf("with a passkey, how to add one: %d → %q, want the sign-in page", status, to)
 	}
 	form := csrfOf(t, page)
 	signIn := func(phone *testAuthenticator, origin string) (int, string) {
@@ -110,5 +113,51 @@ func TestPortalPasskeys(t *testing.T) {
 	other := newBrowser(t, server)
 	if status, to, _ := other.post("/portal/passkeys/options", url.Values{"csrf": {"x"}}); status != http.StatusSeeOther || !strings.HasPrefix(to, "/portal/login") {
 		t.Errorf("adding one signed out: %d → %q", status, to)
+	}
+}
+
+// The sign-in page's passkey button before there's a passkey: on a hub that can't use them, a
+// page that says why; on one that can, how to add one, whose button signs in and lands on
+// Setup's Passkeys.
+func TestPasskeyHelp(t *testing.T) {
+	os.Remove(passkeysPath)
+	defer os.Remove(passkeysPath)
+	makeAccount(t)
+	advance(5 * time.Minute)
+	server := httptest.NewServer(http.HandlerFunc(portal))
+	defer server.Close()
+	b := newBrowser(t, server)
+
+	_, _, page := b.get("/portal/login?next=/portal/pair")
+	if !strings.Contains(page, `href="/portal/passkey/help?next=%2fportal%2fpair"`) {
+		t.Fatalf("the sign-in page's passkey button, with a page to go back to:\n%s", page)
+	}
+	status, _, page := b.get("/portal/passkey/help?next=/portal/pair")
+	if status != http.StatusOK || !strings.Contains(page, "Passkeys need the hub on HTTPS by a name") ||
+		strings.Contains(page, "Sign in to add one") || !strings.Contains(page, `href="/portal/login?next=%2fportal%2fpair"`) {
+		t.Fatalf("how to add one, on a hub without HTTPS by a name: %d\n%s", status, page)
+	}
+
+	testParty = "https://ringback.example.dev"
+	defer func() { testParty = "" }()
+	status, _, page = b.get("/portal/passkey/help")
+	const button = `href="/portal/login?next=%2Fportal%2Fsetup%23passkeys"`
+	if status != http.StatusOK || !strings.Contains(page, "under Passkeys, choose Add") || !strings.Contains(page, button) {
+		t.Fatalf("how to add one: %d\n%s", status, page)
+	}
+	_, _, page = b.get("/portal/login?next=%2Fportal%2Fsetup%23passkeys")
+	if !strings.Contains(page, `name="next" value="/portal/setup#passkeys"`) {
+		t.Fatalf("the sign-in page drops Setup's Passkeys:\n%s", page)
+	}
+	status, to, _ := b.post("/portal/login", url.Values{"csrf": {csrfOf(t, page)}, "name": {"ana"}, "password": {testPassword}, "next": {"/portal/setup#passkeys"}})
+	if status != http.StatusSeeOther || to != "/portal/code" {
+		t.Fatalf("the password: %d → %q", status, to)
+	}
+	_, _, page = b.get("/portal/code")
+	if status, to, _ := b.post("/portal/code", url.Values{"csrf": {csrfOf(t, page)}, "code": {codeNow(t, 0)}}); status != http.StatusSeeOther || to != "/portal/setup#passkeys" {
+		t.Fatalf("after the passcode: %d → %q, want Setup's Passkeys", status, to)
+	}
+	if status, to, _ := b.get("/portal/passkey/help"); status != http.StatusSeeOther || to != "/portal/setup#passkeys" {
+		t.Errorf("signed in, how to add one: %d → %q, want Setup's Passkeys", status, to)
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 )
 
@@ -58,7 +59,11 @@ func partPairForm(w http.ResponseWriter, r *http.Request, s *portalSession, base
 	render(w, http.StatusOK, "setup", base)
 }
 
-// portalPath is next if it's a page of the portal's own (/portal/…, a path alone), the only
+// pageSection is the section of a page a portal path may name: setup#passkeys.
+var pageSection = regexp.MustCompile(`^[a-z-]*$`)
+
+// portalPath is next if it's a page of the portal's own (/portal/…, a path alone, or with the
+// section of the page to show: /portal/setup#passkeys), the only
 // place a login may go back to; "" otherwise, so a link can't send you elsewhere once you've
 // signed in.
 func portalPath(next string) string {
@@ -67,7 +72,8 @@ func portalPath(next string) string {
 		return ""
 	}
 	u, err := url.Parse(next)
-	if err != nil || u.Scheme != "" || u.Host != "" || u.User != nil || u.Path != next {
+	if err != nil || u.Scheme != "" || u.Host != "" || u.User != nil || u.RawQuery != "" ||
+		!pageSection.MatchString(u.Fragment) || strings.TrimSuffix(next, "#"+u.Fragment) != u.Path {
 		return ""
 	}
 	return next

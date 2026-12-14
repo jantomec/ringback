@@ -1,0 +1,21 @@
+{{define "content"}}
+<div class="auth">
+  <div class="card">
+    <img class="mark big" src="/portal/static/icon.svg" alt="">
+    <h1>Passkeys</h1>
+    {{- if .Data}}
+    <p class="sub">{{.Data}}</p>
+    <a class="primary" href="/portal/login{{with .Next}}?next={{.}}{{end}}">Sign in with your password</a>
+    {{- else}}
+    <p class="sub">There's no passkey for this portal yet. Add one once, and Face ID or Touch ID signs you in from then on.</p>
+    <ol class="steps">
+      <li>Sign in with your name, password and a passcode.</li>
+      <li>On Setup, under Passkeys, choose Add, and confirm with Face ID or Touch ID.</li>
+      <li>Next time, choose Sign in with a passkey. It's kept in your iCloud Keychain, so one added on the iPhone works on your Mac too.</li>
+    </ol>
+    <a class="primary" href="/portal/login?next=%2Fportal%2Fsetup%23passkeys">Sign in to add one</a>
+    <p class="alt"><a href="/portal/login{{with .Next}}?next={{.}}{{end}}">Back</a></p>
+    {{- end}}
+  </div>
+</div>
+{{end}}

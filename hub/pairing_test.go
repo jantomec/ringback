@@ -205,7 +205,8 @@ func TestLoginGoesBackOnlyToThePortal(t *testing.T) {
 		"/portal/pair": "/portal/pair", "/portal/": "/portal/", "/portal/setup": "/portal/setup",
 		"https://evil.example/": "", "//evil.example/portal/": "", "/portal//evil.example": "", "/portal/\\evil": "",
 		"/portal/../evil": "", "/elsewhere": "", "portal/pair": "", "/portal/pair?x=1": "", "javascript:alert(1)": "",
-		"/portal/%2F%2Fevil": "",
+		"/portal/%2F%2Fevil": "", "/portal/setup#passkeys": "/portal/setup#passkeys", "/portal/setup#x y": "",
+		"/portal/setup#Keys": "", "/portal/setup?x=1#keys": "", "/portal/setup#pass%6Beys": "", "/portal/#//evil.example": "",
 	} {
 		if got := portalPath(next); got != want {
 			t.Errorf("portalPath(%q) = %q, want %q", next, got, want)

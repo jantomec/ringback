@@ -48,7 +48,7 @@ func parsePortalPages() map[string]*template.Template {
 	}
 	base := template.Must(template.New("base").Funcs(funcs).ParseFS(portalFiles, "portal/base.html"))
 	pages := map[string]*template.Template{}
-	for _, name := range []string{"status", "calls", "sessions", "start", "log", "setup", "pair", "login", "code", "noaccount", "message"} {
+	for _, name := range []string{"status", "calls", "sessions", "start", "log", "setup", "pair", "login", "code", "passkey", "noaccount", "message"} {
 		pages[name] = template.Must(template.Must(base.Clone()).ParseFS(portalFiles, "portal/"+name+".html"))
 	}
 	return pages
@@ -63,7 +63,7 @@ type page struct {
 	Data                                    any
 	Next                                    string       // the login's: the portal page to go to once signed in
 	Open                                    template.URL // a link the page opens at once (pairing's)
-	Passkey                                 bool         // the login's: a passkey can sign in
+	Passkey                                 bool         // the login's: a passkey can sign in, else it says how to add one
 }
 
 const refreshEvery = 5
@@ -107,6 +107,9 @@ func portal(w http.ResponseWriter, r *http.Request) {
 		return
 	case "/portal/passkey/signin":
 		passkeySignIn(w, r, a)
+		return
+	case "/portal/passkey/help":
+		passkeyHelpPage(w, r, a)
 		return
 	}
 	s := signedIn(r, a)

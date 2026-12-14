@@ -1047,8 +1047,10 @@ The private network is the outer wall: anything on it can reach the hub. Inside 
   an address shut it out for a minute. The pages allow no outside scripts or framing.
 - **Passkeys** sign in to the portal instead of the password and a passcode, which stay. They
   need the hub on HTTPS by a name (`url` and `[tls]`), whose host is their relying party, so a
-  passkey made for it works nowhere else; you add one on the Setup page, signed in, and the
-  sign-in page then offers it. The checks are the hub's own (`hub/webauthn.go`, W3C Web
+  passkey made for it works nowhere else; you add one on the Setup page, signed in. The
+  sign-in page always shows its passkey button: until there's a passkey, it opens a page that
+  says how to add one, whose button signs in and lands on Setup's Passkeys (or, on a hub
+  without HTTPS by a name, why it can't). The checks are the hub's own (`hub/webauthn.go`, W3C Web
   Authentication Level 3, §7.1 and §7.2), with Go's crypto rather than a library: the client
   data's type, challenge (one use,
   5 min) and exact origin; the RP ID's hash; user presence and verification (Face ID, Touch
