@@ -113,6 +113,8 @@ struct HubStatus: Equatable {
     /// none), "phone" (Apple no longer knows this phone), "network" (the hub couldn't reach
     /// Apple) or "apple" (anything else); nil if it got through.
     var pushProblem: String?
+    /// The build of the app the hub keeps, if it keeps one (AppUpdate.swift).
+    var app: AppOnHub?
 }
 
 /// A session you can call: one with ringback on, on any of your Macs, as the hub lists
@@ -189,6 +191,11 @@ final class AppState {
     var showsSettings = false
     /// Why a pairing link didn't pair, for an alert.
     var pairingProblem: String?
+    /// Update is asking the hub for the install link; then the build whose install iOS was
+    /// asked for, and why it couldn't be, if it couldn't (AppUpdate.swift).
+    var updating = false
+    var updateStarted: Int?
+    var updateProblem: String?
     var activeCall: ActiveCall? {
         // A new call shows its call screen.
         didSet { if activeCall?.uuid != oldValue?.uuid { callMinimised = false } }

@@ -16,6 +16,7 @@ import (
 	"os"
 	"path"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -734,6 +735,11 @@ type setupView struct {
 	Passkey    setupPart
 	// How much of what calls need is set up, under the page's title.
 	Progress string
+	// The build of the iPhone app on the hub (appbuild.go): what it is, and a link that installs
+	// it, or why the phone can't install from this hub.
+	AppAbout   string
+	AppInstall template.URL
+	AppWhy     string
 }
 
 // privateHub says whether the phone reaches the hub on a private network, such as over Nebula:
@@ -794,6 +800,15 @@ func setupData(a *portalAccount) setupView {
 		v.Phone = setupPart{false, andList(unpaired) + " registered but hasn't paired yet."}
 	default:
 		v.Phone = setupPart{false, "No phone is paired yet."}
+	}
+	if b, ok := latestApp(); ok {
+		v.AppAbout = "build " + strconv.Itoa(b.Build) + " (" + b.Version + ")"
+		if at, ok := parseISO8601(b.At); ok {
+			v.AppAbout += ", from " + at.Local().Format("2 Jan at 15:04")
+		}
+		if v.AppWhy = installable(); v.AppWhy == "" {
+			v.AppInstall = template.URL(installLink())
+		}
 	}
 	push := checkPush(config, devices)
 	switch {

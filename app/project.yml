@@ -51,6 +51,9 @@ targets:
       path: Ringback/Info.plist
       properties:
         CFBundleDisplayName: Ringback
+        # From the build settings, which publish.sh sets: the app compares the hub's build with its own.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         RingbackKeychainGroup: $(AppIdentifierPrefix)$(RINGBACK_BUNDLE_ID).shared
         UILaunchScreen: {}
         # The car's screen is a scene of its own (CarPlay.swift); SwiftUI makes the phone's.
@@ -101,6 +104,9 @@ targets:
       path: Controls/Info.plist
       properties:
         CFBundleDisplayName: Ringback
+        # From the build settings, which publish.sh sets: the app compares the hub's build with its own.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         RingbackKeychainGroup: $(AppIdentifierPrefix)$(RINGBACK_BUNDLE_ID).shared
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
@@ -131,6 +137,9 @@ targets:
       path: Notifications/Info.plist
       properties:
         CFBundleDisplayName: Ringback
+        # From the build settings, which publish.sh sets: the app compares the hub's build with its own.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         RingbackKeychainGroup: $(AppIdentifierPrefix)$(RINGBACK_BUNDLE_ID).shared
         NSExtension:
           NSExtensionPointIdentifier: com.apple.usernotifications.service
@@ -164,6 +173,9 @@ targets:
       path: Intents/Info.plist
       properties:
         CFBundleDisplayName: Ringback
+        # From the build settings, which publish.sh sets: the app compares the hub's build with its own.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         RingbackKeychainGroup: $(AppIdentifierPrefix)$(RINGBACK_BUNDLE_ID).shared
         NSExtension:
           NSExtensionPointIdentifier: com.apple.intents-service

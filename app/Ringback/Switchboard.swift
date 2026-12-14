@@ -115,11 +115,26 @@ enum Switchboard {
         let status = (answer["status"] as? [String: Any]).map { status in
             let speech = status["speech"] as? [String: Any]
             let push = status["push"] as? [String: Any]
+            let app = (answer["app"] as? [String: Any]).flatMap { app -> AppOnHub? in
+                guard let build = app["build"] as? Int, let version = app["version"] as? String else { return nil }
+                return AppOnHub(version: version, build: build, note: (app["note"] as? String).flatMap { $0.isEmpty ? nil : $0 })
+            }
             return HubStatus(
                 speechOK: speech?["ok"] as? Bool ?? true, waitingForSpeech: speech?["waiting"] as? Int ?? 0,
-                pushProblem: push?["ok"] as? Bool == false ? push?["problem"] as? String ?? "apple" : nil)
+                pushProblem: push?["ok"] as? Bool == false ? push?["problem"] as? String ?? "apple" : nil, app: app)
         }
         return (waiting, hold, status)
+    }
+
+    /// A link that has iOS install the build of the app the hub keeps (AppUpdate.swift): good for
+    /// 30 minutes. Throws UpdateRefused with the hub's reason if it can't give one.
+    static func installLink(token: String) async throws -> URL {
+        let data = try await post("app/install", ["token": token, "key": Shared.key ?? ""], timeout: 10)
+        guard let answer = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw URLError(.cannotParseResponse)
+        }
+        if let link = (answer["url"] as? String).flatMap(URL.init(string:)) { return link }
+        throw UpdateRefused(reason: answer["error"] as? String ?? "your hub gave no install link")
     }
 
     /// The models for conversation and your choice, kept by the hub. With `set` it changes the

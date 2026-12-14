@@ -1271,6 +1271,12 @@ with a certificate, or a private certificate authority installed on each device 
   parts are for your own machines, and macOS quarantines only what a browser or another app
   downloads, not `curl`. The app can't come in a release: the hub's APNs key works only for an
   app of the same developer team, so it's built with your own account.
+- **The app's updates from your own hub** ("Updating the app from the hub", below), so a new
+  build reaches the phone wherever it reaches the hub, such as over Nebula, not only on the
+  Mac's Wi-Fi or by cable, as Xcode installs. Turned down for now: TestFlight, which needs an
+  App Store Connect record, an upload to Apple, the phone moved to Apple's production pushes
+  (and maybe a new APNs key), and builds that expire after 90 days; and Xcode over Nebula,
+  which finds the phone by Bonjour on the local network, which Nebula doesn't carry.
 - **Parts named for what they are** (`hub`, `agent`, `speech`, as the code names them), not
   for the machine, so one machine can hold several, and another system or processor is only
   another build.
@@ -1281,6 +1287,34 @@ with a certificate, or a private certificate authority installed on each device 
 - **Each part says what it was built as,** a release's tag or the commit, in `version` and in
   its hello, and the portal shows it, so parts from different releases are plain to see; the
   portal's Setup gives the line that installs the hub's own release.
+
+**Updating the app from the hub**
+- **A Mac builds, the hub keeps, the phone installs.** `app/publish.sh`, on the Mac that builds
+  the app and is paired with the hub as a computer with sessions, builds the app as committed
+  and uploads it with that agent's key (`/app/build`). Its build number counts the repository's
+  commits, so each is higher than the last, and it says what changed for the app since the
+  hub's build, from the commits that touched `app/`. It's a development build, signed as Xcode
+  signs it, for the phones on your developer account, with its pushes from Apple's sandbox, so
+  nothing changes for the hub's push; the first install still comes from Xcode, which also
+  turns on Developer Mode.
+- **The app hears of it with the waiting calls** (`/waiting`'s `app`), so there's no check of
+  its own: on opening, and every 3 s while Sessions shows. One newer than its own build is
+  offered by a card above Recents' calls and Sessions' cards, below any problem: "Update
+  Available", the build and the first thing new, with Update and Not Now, which hides it for a
+  day or until a newer build. Settings has it too, under App, with all that's new, whether or
+  not the card was hidden. Neither shows during a call.
+- **Update asks the hub for a link** (`/app/install`) and opens it: iOS asks to confirm, then
+  installs the build in place, keeping the app's settings, Keychain and pairing. iOS's installer
+  fetches the manifest and the build with no key or cookie, so each link carries a token that
+  lasts 30 minutes; it needs the hub at HTTPS by a name iOS trusts (`url`). The portal's Setup
+  has the same link, as Install Ringback under Phone, for Safari on the phone.
+- **The confirmation can't be skipped,** and the app doesn't relaunch by itself: iOS asks before
+  installing what a link offers, and an app may not quit itself. A report from iOS 26 has the
+  app staying open after Install until it's swiped away, so the card then says to swipe it
+  away, rather than promise it closes.
+- Researched before building (Apple's guidelines on alerts, Google Play's flexible updates,
+  Signal's update banner, App Center, Siren and Sparkle): a card in place, not an alert on
+  opening; hidden for a day at most; a row in Settings that stays; nothing during a call.
 
 ## Limits and risks
 
@@ -1535,6 +1569,13 @@ how things look):
   installed as a systemd user service (linked at once), installed again (restarted) and
   uninstalled, all taken away after. Not yet: a session on Linux placing a call through it,
   with a real `claude`;
+- the app's updates from the hub (2026-12-14): the hub's tests (an upload refused without an
+  agent's key or with a bad build, the build offered with the waiting calls, a link only for a
+  paired phone and an HTTPS hub, its manifest and build fetched only with its token, for 30
+  minutes, and the same link on Setup); `app/publish.sh`'s build and export, signed for
+  development as Xcode signs it, with the build number in the app and each extension. Not yet:
+  an install on the phone from such a link, which no source we found had tried with a
+  development build, nor what iOS 27 does with the open app after Install;
 - a model's live view, through the real hub, agent and Apple's renderer on one Mac, with a
   stand-in phone decoding the video (`tools/view-check`): the first frame 0.15 s after the
   phone opens it, a turn of the camera changing the picture 0.05 s after it's sent, the

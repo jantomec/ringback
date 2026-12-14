@@ -22,7 +22,7 @@ at most 5 s, or 15 s for `/offer`, `/answered`, `/claude-app`, `/reask`, `/cance
 | `/register` | the phone's push tokens and name, its work hours, and whether its On-device voice is on, with its key; with a new push token and the key, the phone moves to the new token |
 | `/check` | the connection check: every 30 min the hub wakes the phone with a background push, and the app answers here; its work hours come along. Without a token it only says the hub was reached |
 | `/events` | what happened to a call: rang, answered, ended and how long it lasted, called now, sent to the Claude app |
-| `/waiting` | the calls that wait, for Recents, and the hold switch |
+| `/waiting` | the calls that wait, for Recents, and the hold switch; with `app`, the build of the app the hub keeps (`version`, `build`, `note`, `at`), if it keeps one |
 | `/contacts` | the sessions listening on every Mac, for the Sessions tab, each with its `mac`; and `off`, the sessions running with ringback off (`session_id`, `project`, `mac`) |
 | `/hold` | reads or sets the phone's hold switch |
 | `/model` | the model for conversation: `{"token", "key"}` reads it, with `"model": "sonnet"` sets it, and with `"refresh": true` has the agents ask Claude Code again (at most every 20 s), for the next read. Answers `{"choice": "default", "models": [{"value", "name", "about", "default", "missing": ["a Mac that doesn't offer it"]}], "macs": [{"name", "linked", "at", "default"}]}`, the most recently heard Mac first |
@@ -37,11 +37,20 @@ at most 5 s, or 15 s for `/offer`, `/answered`, `/claude-app`, `/reask`, `/cance
 | `/ringback` | `{"token", "key", "mac", "session_id", "on"}`: switches ringback on or off in a session running on that Mac; the session has it within a second, or 5 s switching on. `{"ok": true}`, or the agent's refusal (404 `it isn't running`, 409 its mod can't take it from the phone), 404 `the Mac isn't linked`, 504 `the Mac didn't answer` |
 | `/projects` | `{"token", "key"}`: what each linked Mac can start ("Starting a session from the phone" in `docs/design.md`), `{"macs": [{"name", "projects": [{"id", "project", "sessions": [{"session_id", "title", "seen", "running"}]}]}]}`, each Mac's projects as its agent lists them, the most recently used first; a Mac that didn't answer within 6 s has `"error"` and no projects |
 | `/start` | `{"token", "key", "mac", "project_id", "session_id"?}`: that Mac opens a Ghostty window in the project's folder, with a new session, or the one named resumed, and ringback on. Answers `{"ok": true, "session_id"}`, or the agent's refusal (404 `unknown project` or `unknown session`, 409 already running or Ghostty can't be opened, 410 the folder is gone); 404 `the Mac isn't linked`, 504 `the Mac didn't answer` |
+| `/app/install` | `{"token", "key"}`: a link that has iOS install the build of the app the hub keeps, `{"ok": true, "url": "itms-services://?action=download-manifest&url=…"}`, good for 30 minutes; or `{"ok": false, "error"}`: no build, or the hub isn't at HTTPS (`url`) |
 | `/ping` | `GET`: whether the hub can be reached, checked while the phone rings |
 | `/phone-speech` | a WebSocket, for a call the phone hears and speaks itself (the last section) |
 
 The hub also serves its portal (`/portal/`). Calls and sessions come only from the agents,
 over their links.
+
+The app's builds ("Updating the app from the hub" in `docs/design.md`): `app/publish.sh` posts
+one to `/app/build` with an agent's key (`Authorization: Bearer`), as multipart: `build`, JSON
+with `version`, `build` (the build number, above 0), `bundle_id`, `commit` and `note`; and
+`ipa`, the `.ipa`, up to 512 MB. It answers `{"ok": true, "build": {…}}`, and replaces the build
+kept before. `GET /app/build` with the key answers the build kept, `{"ok": true, "build"?}`.
+iOS's installer then fetches `GET /app/manifest.plist?t=…` and `GET /app/Ringback.ipa?t=…`, with
+the token of a link `/app/install` or the portal's Setup gave: 403 without one that's valid.
 
 ## The WebSocket links
 

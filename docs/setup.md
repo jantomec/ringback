@@ -443,6 +443,22 @@ xcrun devicectl device install app --device <UDID> app/build/Build/Products/Debu
   the Communication Notifications capability, so it shows as a message from the session.
   Automatic signing adds both to your App IDs the first time, with Xcode signed in.
 
+**Later builds come from your hub,** to the phone wherever it reaches the hub, such as over
+Nebula. Once this Mac is paired with the hub as a computer with sessions (step 5), and the hub is
+at an `https://` address with a certificate iOS trusts (`url` in `hub.toml`), commit your changes
+and run
+
+```sh
+app/publish.sh     # builds the app as committed and uploads it to the hub
+```
+
+The app then shows **Update Available** at the top of Recents and Sessions, and its settings
+have it under **App**: tap **Update**, then **Install** when iOS asks. It installs in place,
+keeping its settings and pairing; if Ringback stays open afterwards, swipe it away to finish.
+The portal's Setup page has the same, **Install Ringback** under Phone, to tap in Safari on the
+phone. These are development builds, as Xcode makes, signed for the phones on your developer
+account; the first install comes from Xcode, as above.
+
 Open the app and allow the microphone, notifications and Siri. Its settings are in the app,
 from the gear at the top of Recents or Sessions (the app's banner, "Set up Ringback", has a
 button that opens them): under **Hub**, tap **Address** and enter the hub's address, e.g.

@@ -72,6 +72,9 @@ struct Banners: View {
             .foregroundStyle(.tint)
             .listRowSeparator(.hidden)
         }
+        // Not a problem: a newer build of the app on the hub, below any (AppUpdate.swift).
+        UpdateCard(state: state)
+            .environment(\.bannerOnCards, onCards)
     }
 
     @ViewBuilder

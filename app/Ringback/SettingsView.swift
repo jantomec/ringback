@@ -102,6 +102,8 @@ struct SettingsSheet: View {
                 } footer: {
                     Text("The microphone lets Claude hear you; notifications say when calls can't reach this iPhone and bring a waiting call's question; Siri calls a session by name, in the car too.")
                 }
+
+                UpdateSection(state: state)
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
