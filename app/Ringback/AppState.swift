@@ -299,17 +299,31 @@ final class AppState {
 
     /// Switches ringback on or off in a running session ("Starting a session from the phone"
     /// in docs/design.md): pending at once, done when Sessions shows it so, failed if the Mac
-    /// refuses or hasn't done it in time.
+    /// refuses or hasn't done it in time. Until then it fetches the sessions every second
+    /// itself, rather than wait for Sessions' own fetch, which runs only while the list shows:
+    /// not while a session's details, the Start a Session sheet or Recents do.
     @MainActor
     func switchRingback(_ session: String, mac: String, on: Bool) async {
         guard let token else { return }
-        switching[session] = Switching(on: on, mac: mac, at: .now)
+        let asked = Switching(on: on, mac: mac, at: .now)
+        switching[session] = asked
         do {
             try await Switchboard.switchRingback(token: token, mac: mac, session: session, on: on)
-            await refreshContacts()
         } catch {
             switching[session]?.problem = error.localizedDescription
             failures += 1
+            return
+        }
+        // Settled, failed, or asked again meanwhile: then it's no longer `asked`.
+        while switching[session] == asked {
+            await refreshContacts()
+            guard switching[session] == asked else { return }
+            if Date.now.timeIntervalSince(asked.at) > Switching.patience + 3 {
+                // The hub didn't answer meanwhile, so nothing said it was done.
+                notConfirmed(session, asked)
+                return
+            }
+            try? await Task.sleep(for: .seconds(1))
         }
     }
 
@@ -320,10 +334,14 @@ final class AppState {
                 switching[session] = nil
                 if s.on { confirmations += 1 }
             } else if Date.now.timeIntervalSince(s.at) > Switching.patience {
-                switching[session]?.problem = String(localized: "\(s.mac) didn't confirm. Try again, or check the session on its computer.")
-                failures += 1
+                notConfirmed(session, s)
             }
         }
+    }
+
+    private func notConfirmed(_ session: String, _ s: Switching) {
+        switching[session]?.problem = String(localized: "\(s.mac) didn't confirm. Try again, or check the session on its computer.")
+        failures += 1
     }
 
     /// Fetches what sessions showed you from the hub. If it can't be reached, the list stays as

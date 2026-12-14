@@ -662,7 +662,10 @@ call it like any other.
   ringback off are listed below them, under Ringback Off, each with Turn On. A card's menu
   (hidden during a call) and its details' Ringback switch turn ringback off; only when a call
   or a question of the session's waits does it ask first, since that call won't ring. Until
-  the Mac has done it, the card says "Turning off ringback…" (or the row "Turning on…"); a
+  the Mac has done it, the card says "Turning off ringback…" (or the row "Turning on…"), and
+  the app fetches the sessions every second, from whichever screen you switched it on (fixed
+  2026-12-14: before, only Sessions' own fetch every 3 s showed it, which stops while
+  another screen shows, and the row could stay until the app was opened again); a
   refusal, or nothing done in 12 s, stays on the card with Try Again and a ✕, and plays the
   error haptic. Turning on plays the success haptic, as a started session does once it
   listens. Researched before building (best practices from Apple's guidelines, Home, Find My,
