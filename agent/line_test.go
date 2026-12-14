@@ -61,6 +61,29 @@ func TestCallingTheSessionDropsMissed(t *testing.T) {
 	check(t, "and its session hears why", note["text"] == `The call about "Deploy" wasn't answered, and the developer called the session since, so it doesn't ring again.`, note)
 }
 
+// Calling a session from Sessions takes in its call held before it rang, as in turn behind
+// another call: it doesn't ring after, the hub hears it no longer waits, the call you made has
+// its briefing and its question, and its session hears why.
+func TestCallingTheSessionTakesInItsHeldCall(t *testing.T) {
+	withTimes(t, 30*time.Second, 400*time.Millisecond)
+	hub, a := heldAgent(t)
+	a.collect("s8-held")
+	callID, _ := a.placeCall("s8-held", "Release notes", "The release notes are written.")
+	_, asked := a.mod("POST", "/sessions/s8-held/permissions", permissionBody(a, "Bash"))
+	check(t, "a permission joins the held call", asked["call"] == "held", asked)
+	permission, _ := asked["permission"].(string)
+
+	from := hub.mark()
+	reply := hub.request(map[string]any{"type": "offer", "call_id": "contact-call-0000000002", "kind": "contact", "session_id": "s8-held"})
+	check(t, "you call the session from Sessions", reply["ok"] == true, reply)
+	dropped, _ := hub.wait(from, 3*time.Second, is("drop"))
+	check(t, "its held call no longer waits at the hub", dropped != nil && dropped["call_id"] == callID, dropped)
+	note := a.waitMessage("s8-held", "outcome", 3*time.Second)
+	check(t, "its session hears why", note["text"] == `The call about "Release notes" didn't ring: the developer called the session from the app first, and that call brought its briefing.`, note)
+	a.waitLog("call contact-: called from Sessions, demo (s8-held), with its latest briefing 'Release notes'", time.Second)
+	a.waitLog("call contact-: permission "+permission+", asked on a call you didn't answer, goes to this one", time.Second)
+}
+
 // A call you decline waits until you call its session: it doesn't ring again by itself, and
 // its session is told your calls are on hold.
 func TestDeclinedCallWaits(t *testing.T) {

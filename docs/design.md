@@ -634,7 +634,13 @@ monogram of what you haven't opened; its green phone calls it, always, whatever 
 call starts at once, with a call ID made on the phone. The voice has the
 session's latest briefing and opens with what's new; with no briefing yet, it says it knows
 nothing of the session's work and asks what you want. A session that stopped listening
-meanwhile refuses the call, and the app says so.
+meanwhile refuses the call, and the app says so. A call of the session's that waits, held in
+turn behind another call, on hold, or outside your work hours, is taken into the call you
+make, as a missed one is: its briefing is the session's latest, which the call brings, and what
+it asks joins the call, so it doesn't ring after, and the card no longer says a call waits
+(fixed 2026-12-14: before, only a missed call was, and the held one stayed and rang later with
+what you'd heard). News the session writes while you're on a call with it goes into that call
+(the mod's `news`), not into a call of its own.
 
 ## Starting a session from the phone
 

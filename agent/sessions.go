@@ -1018,17 +1018,26 @@ func missedNote(call *Call, heldUntil string, tries int) string {
 	return about + " wasn't answered (" + rings + " so far). It rings again at " + at + ", and no other call rings before."
 }
 
-// dropMissed: you called a session yourself, so its calls you didn't answer, held to ring
-// again, won't: they're forgotten, which tells the hub, so the calls after them can ring, and
-// what they asked waits for the call you made. Not the call except, which you called. The
-// caller holds c.mu.
-func (c *Calls) dropMissed(session, except string) {
+// dropWaiting: you called a session from Sessions, so its calls that wait to ring won't: those
+// you didn't answer, held to ring again, and those held before they rang (in turn, on hold, or
+// outside your work hours), whose briefing, the session's latest, the call you made brings.
+// They're one call, not a second after it. They're forgotten, which tells the hub, so the app
+// no longer shows them waiting and the calls after them can ring, and what they asked joins
+// the call you made once it's answered. Not the call except, which you called. The caller
+// holds c.mu.
+func (c *Calls) dropWaiting(session, except string) {
 	for _, call := range c.calls.list() {
-		if call.Session == session && call.ID != except && call.Rang && call.HeldUntil != "" {
+		if call.Session != session || call.ID == except || call.HeldUntil == "" || call.answered() {
+			continue
+		}
+		if call.Rang {
 			c.logCall(call, "you called its session, so it won't ring again")
 			call.dropped = "wasn't answered, and the developer called the session since, so it doesn't ring again."
-			c.forget(call)
+		} else {
+			c.logCall(call, "you called its session, which brings its briefing, so it won't ring")
+			call.dropped = "didn't ring: the developer called the session from the app first, and that call brought its briefing."
 		}
+		c.forget(call)
 	}
 }
 
@@ -1083,7 +1092,7 @@ func (c *Calls) back(id string) *Call {
 	} else {
 		return nil
 	}
-	c.dropMissed(missed.Session, id)
+	c.dropWaiting(missed.Session, id)
 	listening := c.listening(missed.Session)
 	// The session's latest briefing, if it wrote one after this call's.
 	var later *since
@@ -1146,7 +1155,7 @@ func (c *Calls) now(id string) *Call {
 	if !ok || held.HeldUntil == "" {
 		return held
 	}
-	c.dropMissed(held.Session, id)
+	c.dropWaiting(held.Session, id)
 	if held.holding != nil {
 		held.holding()
 	}
@@ -1180,7 +1189,7 @@ func (c *Calls) contact(session, id string) *Call {
 	if _, ok := c.past.get(id); ok || !c.listening(session) {
 		return nil
 	}
-	c.dropMissed(session, id)
+	c.dropWaiting(session, id)
 	latest := c.latest(session)
 	named := c.named[session]
 	project, cwd := named[0], named[1]
