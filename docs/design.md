@@ -332,7 +332,8 @@ like, or make a noise with no words, or after a second of silence, with no turn 
 model's: so about 0.7 s after your "mm-hmm" ends, rather than the 2.5–3.5 s a turn takes. If
 you say anything else, the parts not yet said are dropped, and your words go to the model with
 them, so it knows what you haven't heard; if you speak over a part, the model is told the
-parts after it too, which follow if it carries on. A reply that also calls a tool is said
+parts after it too, which follow if it carries on, once the part it stopped in has played (fixed
+2026-12-15: when the model was asked, the next part went at once, and the hub took it as unheard). A reply that also calls a tool is said
 whole, so what it holds goes once you've heard it said, as before. With a briefing of three
 updates and a question, the voice before told all of it in a 47-word opening, waited in
 silence after "Mm-hmm.", and repeated its question after "Okay."; told to go one at a time it

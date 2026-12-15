@@ -284,7 +284,7 @@ async def main() -> int:
         hub.terminate()
         hub.wait()
         if node_pid:
-            subprocess.run(["ssh", args.node, f"kill {node_pid}; sleep 1; tail -n 60 {args.node_dir}/line-check.log; rm -f {args.node_dir}/line-check.log"],
+            subprocess.run(["ssh", args.node, f"kill {node_pid}; sleep 1; grep -v ggml_ {args.node_dir}/line-check.log | tail -n 60; rm -f {args.node_dir}/line-check.log"],
                            stdout=node_log.open("w"), stderr=subprocess.STDOUT, timeout=30)  # fmt: skip
     # The node loads its models when the hub says a call is coming (`warm`, as the call is
     # placed), and has them before you answer.

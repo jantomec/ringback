@@ -88,3 +88,36 @@ func TestPartsGiveWayToATool(t *testing.T) {
 	check(t, "with a tool, it's said whole", reply == "Two things. First, it's merged. Second, I'll have it push.", reply)
 	check(t, "with no pause", said(hub, callID, 2)["pause"] == nil)
 }
+
+// Stopped over a part by something the model has to judge, and it carries on: the sentence it
+// stopped in plays to its end, and only then comes the next part, as it would have.
+func TestPartsWaitWhileItCarriesOn(t *testing.T) {
+	hub := newFakeHub(t)
+	a := startAgent(t, hub, "")
+	callID := onCall(t, a, "p5-session",
+		fakeReply{Match: "What's new", Steps: []fakeStep{say(twoParts)}},
+		fakeReply{Match: "Mammal", Steps: []fakeStep{say("[continue]")}},
+	)
+	hub.send(map[string]any{"type": "turn", "call_id": callID, "text": "What's new?"})
+	first, _ := hub.reply(callID, 2, 5*time.Second)
+	hub.send(map[string]any{"type": "speaking", "call_id": callID})
+	hub.send(map[string]any{"type": "heard", "call_id": callID, "reply": float64(2), "text": "Two things. First, the"})
+	from := hub.mark()
+	hub.send(map[string]any{"type": "interrupted", "call_id": callID, "reply": 2, "heard": "Two things. First, the", "paused": true})
+	hub.send(map[string]any{"type": "turn", "call_id": callID, "text": "Mammal.", "interrupted": true})
+	resume, _ := hub.wait(from, 5*time.Second, isType("resume", 2))
+	check(t, "the model has it carry on", resume != nil, resume)
+	time.Sleep(300 * time.Millisecond)
+	check(t, "the next part waits while the sentence plays", hub.count(isType("say", 4)) == 0)
+	// Stopped again meanwhile, it's the first part that you heard.
+	from = hub.mark()
+	hub.send(map[string]any{"type": "interrupted", "call_id": callID, "reply": 2, "heard": "Two things. First, the build", "paused": true})
+	hub.send(map[string]any{"type": "turn", "call_id": callID, "text": "Mm-hmm.", "interrupted": true})
+	resume, _ = hub.wait(from, 5*time.Second, isType("resume", 2))
+	check(t, "and it can be stopped and carry on again", resume != nil, resume)
+	a.played(callID, first)
+	from = hub.mark()
+	hub.send(map[string]any{"type": "quiet", "call_id": callID, "waited": true})
+	next, _ := hub.wait(from, 3*time.Second, func(m map[string]any) bool { return m["type"] == "say" })
+	check(t, "once it has played, the next part comes", next != nil && strings.TrimSpace(next["text"].(string)) == "Second, the docs are fixed.", next)
+}

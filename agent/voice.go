@@ -432,8 +432,9 @@ func (v *voice) replyDone() {
 		v.pass(func(h *held) bool { return h.turn == v.turn }, "")
 	}
 	wait := v.mark == "wait" && !v.forced
+	carriesOn := v.stopped != nil && v.stopped.asked && nothing && !wait
 	said := map[string]any{"type": "said", "call_id": v.callID, "reply": v.current}
-	if len(v.next) > 0 {
+	if len(v.next) > 0 && !carriesOn {
 		said["pause"] = partPause.Seconds()
 		v.log(fmt.Sprintf("tells it in %d parts", len(v.next)+1))
 	}
@@ -448,11 +449,13 @@ func (v *voice) replyDone() {
 		// It answered your words, or carried on: whether you hear it is the hub's to say.
 		v.unanswered = ""
 	}
-	if v.stopped != nil && v.stopped.asked && nothing && !wait {
+	if carriesOn {
+		// The parts still to say follow once the one it goes on with has played: the hub has kept
+		// its pause (onQuiet).
 		v.carryOn()
 	}
 	v.forced = false
-	if nothing && len(v.next) > 0 && v.stopped == nil {
+	if nothing && len(v.next) > 0 && v.stopped == nil && !carriesOn {
 		// Its first part said nothing: the next is the first.
 		v.sayNext("the first was empty")
 	}
