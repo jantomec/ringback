@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 	"unsafe"
+
+	"ringback/speech/internal/frames"
 )
 
 // cstrings keeps C strings for a config until it's been used.
@@ -68,10 +70,14 @@ func OpenParakeet(dir, provider string, threads int) (*Parakeet, error) {
 	return &Parakeet{r}, nil
 }
 
-// Transcribe returns the words of float samples at 16 kHz.
+// Transcribe returns the words of float samples at 16 kHz, with a little silence after them
+// where the model would miscount its frames (frames.Pad).
 func (p *Parakeet) Transcribe(samples []float32) string {
 	if len(samples) == 0 {
 		return ""
+	}
+	if pad := frames.Pad(len(samples)); pad > 0 {
+		samples = append(samples[:len(samples):len(samples)], make([]float32, pad)...)
 	}
 	s := C.SherpaOnnxCreateOfflineStream(p.r)
 	defer C.SherpaOnnxDestroyOfflineStream(s)

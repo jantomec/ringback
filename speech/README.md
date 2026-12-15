@@ -175,7 +175,7 @@ filter at its strongest (-30 LUFS), logged three: 1.1–2.5 s each, loudest -38 
 all of it kept out by the filter. No stream that was heard logged one.
 
 The pure Go parts have tests that run anywhere (`go test ./internal/hearing
-./internal/speaking`); with `RINGBACK_KOKORO_DIR` set to Kokoro's folder they check that
+./internal/speaking ./internal/frames`); with `RINGBACK_KOKORO_DIR` set to Kokoro's folder they check that
 every word of sentences sherpa-onnx dropped words from gets sounds.
 
 Two things in hearing differ from Pipecat on purpose, after short answers on calls went
@@ -190,6 +190,18 @@ it heard as JSON lines; it takes each turn as answered, so a file's turns don't 
 voice-activity states, frame by frame, and Smart Turn's verdict with Pipecat's own, from
 reference values made with Pipecat 1.14.0 (`RINGBACK_HEARING_REF`; the script that makes them
 isn't in the repo).
+
+## Audio longer than 20 s
+
+Past 20 s of audio, the half precision Parakeet can say it made one frame more than it did, as
+it works that count out in half precision too, whose whole numbers have gaps above 2048 (frames
+of 10 ms). sherpa-onnx 2.0.1 then reads a frame past the end of its memory: mostly harmless,
+sometimes a word of rubbish (`<unk>`), and when the memory ends there, the worker dies and the
+call with it. That ended four calls on 2026-12-15, each while you talked for 50 s or more. So
+audio gets up to 0.17 s of silence at its end, for a length that's counted right
+(`internal/frames`, which does the model's own sum). On the speech node: 24 lengths from 21 to
+125 s read past the end 19 times and crashed 16 times before, and neither once with it. The
+full precision model counts right, and is twice as large.
 
 ## Measured (2026-11-02, the speech node: one NVIDIA GPU, CUDA)
 
