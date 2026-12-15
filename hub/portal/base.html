@@ -44,7 +44,7 @@
         <a href="/portal/calls"{{if eq .Page "calls"}} aria-current="page"{{end}}><svg class="ic" aria-hidden="true"><use href="#t-calls"/></svg><span>Calls</span></a>
         <a href="/portal/sessions"{{if eq .Page "sessions"}} aria-current="page"{{end}}><svg class="ic" aria-hidden="true"><use href="#t-sessions"/></svg><span>Sessions</span></a>
         <a href="/portal/log"{{if eq .Page "log"}} aria-current="page"{{end}}><svg class="ic" aria-hidden="true"><use href="#t-log"/></svg><span>Log</span></a>
-        <a href="/portal/setup"{{if eq .Page "setup"}} aria-current="page"{{end}}><svg class="ic" aria-hidden="true"><use href="#t-setup"/></svg><span>Setup</span></a>
+        <a id="setup-tab" href="/portal/setup"{{if eq .Page "setup"}} aria-current="page"{{end}}><span class="tab-icon"><svg class="ic" aria-hidden="true"><use href="#t-setup"/></svg>{{if .SetupNeeds}}<span class="tab-dot" aria-hidden="true"></span>{{end}}</span><span>Setup{{with .SetupNeeds}}<span class="visually-hidden">, {{.}}</span>{{end}}</span></a>
       </nav>
       {{- template "holdchip" .}}
     </div>

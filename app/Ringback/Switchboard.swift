@@ -75,7 +75,13 @@ enum Switchboard {
         var body: [String: Any] = hours.merging(["token": token, "environment": environment, "device": await UIDevice.current.name]) { $1 }
         body["notification_token"] = notificationToken
         body["on_device"] = onDevice
-        return body
+        return body.merging(appFields) { $1 }
+    }
+
+    /// Which build of the app this is, sent each time the phone checks in, so the portal's
+    /// Setup can say when the hub has a newer one.
+    private static var appFields: [String: Any] {
+        ["app_build": AppUpdate.installedBuild, "app_version": AppUpdate.installedVersion]
     }
 
     /// Reaches the hub on a connection check. The VoIP token, if it has arrived yet, with the
@@ -83,9 +89,9 @@ enum Switchboard {
     /// zone reaches it within the half hour between checks when you travel. NotPaired means
     /// the hub was reached, but hasn't paired with this phone.
     static func check(token: String?) async throws {
-        var body = WorkHours.fields
+        var body: [String: Any] = WorkHours.fields
         body["token"] = token
-        if token != nil { body["key"] = Shared.key ?? "" }
+        if token != nil { body.merge(["key": Shared.key ?? ""].merging(appFields) { $1 }) { $1 } }
         try await post("check", body, timeout: 5)
     }
 
@@ -94,7 +100,7 @@ enum Switchboard {
     /// about what calls need (each nil if the answer leaves it out). The hub gives them only to a
     /// paired phone, by its VoIP token and key: a call's ID lets whoever has it take the call.
     static func waiting(token: String) async throws -> (calls: [WaitingCall], hold: HoldState?, status: HubStatus?) {
-        let data = try await post("waiting", ["token": token, "key": Shared.key ?? ""], timeout: 5)
+        let data = try await post("waiting", ["token": token, "key": Shared.key ?? ""].merging(appFields) { $1 }, timeout: 5)
         guard let answer = try JSONSerialization.jsonObject(with: data) as? [String: Any],
             let calls = answer["calls"] as? [[String: Any]]
         else { throw URLError(.cannotParseResponse) }

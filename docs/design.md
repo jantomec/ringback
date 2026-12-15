@@ -1114,6 +1114,20 @@ every 5 s by a small script, with no framework; light and dark, and laid out for
   research found a tick alone unclear; Shopify's and Ghost's setup guides close what's done and
   keep the order). The steps give each link's address and token from `hub.toml` (hidden until
   shown, with a copy button).
+- **What needs you, on Setup** (`hub/uptodate.go`): the app says which build it runs each time
+  it checks in (`app_build`, with the waiting calls, a connection check and registering), and
+  the hub keeps it with the phone; computers and speech nodes say their release in their
+  hello. A part that's older than what the hub has is still set up, but says Update instead of
+  Done, without the tick, and is open: both versions, then Update Ringback or the line that
+  updates it, then its steps folded. Setup's tab has an orange dot on every page while a part
+  calls need isn't set up, or any part has an update, with the parts named for VoiceOver. It
+  clears when the part reports the new version, not when you look, and can't be dismissed.
+  Not counted: an optional part never set up; a part that's offline, which Status shows; a part
+  or hub built from a commit, which can't be told older; a phone that hasn't said its build (an
+  app from before it did); and an older app on a hub iOS can't install from. Researched before
+  building (Apple's guidelines on tab bar badges, Carbon's status indicators, GOV.UK's task
+  list, Home Assistant's updates and repairs): a dot, not a number, as the dock's one number is
+  the calls waiting, and not red, which here is for what's broken.
 - **Pair this phone** (`/portal/pair`): opened on the iPhone, from the app's "Pair this iPhone"
   banner or by hand. Signed out, it signs you in first and comes back. Its one button makes a
   one-time pairing code and opens Ringback with it at once (`ringback://pair?hub=…&code=…`,
@@ -1586,6 +1600,11 @@ how things look):
   confirm, and with a ringback call going on in the app it held the install until the call
   ended, then installed it. Not yet: the build the app shows afterwards, which wasn't read
   back, and the app's own Update card and Settings row, which need a later build on the hub;
+- Setup's updates and its tab's dot (2026-12-15): the hub's tests (a build said at each
+  check-in, an older one marked until the phone says the hub's, the dot on every page, older
+  releases told from commits), and the pages in WebKit at a phone's and a desktop's width, light
+  and dark. Not yet: on the portal itself, with a phone that says its build, in VoiceOver, and
+  the page loading again when you come back to it from installing;
 - a model's live view, through the real hub, agent and Apple's renderer on one Mac, with a
   stand-in phone decoding the video (`tools/view-check`): the first frame 0.15 s after the
   phone opens it, a turn of the camera changing the picture 0.05 s after it's sent, the

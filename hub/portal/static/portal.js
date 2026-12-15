@@ -1,6 +1,7 @@
 // The portal's one script. It refreshes a page's content in place every few seconds (main's
-// data-refresh), keeping open details, and the hold in its bar; and it shows or copies a
-// token. The setup page doesn't refresh, so its tokens are fetched once. Its refreshes say so
+// data-refresh), keeping open details, and the hold and Setup's dot in its bar; and it shows
+// or copies a token. The setup page doesn't refresh, so its tokens are fetched once, or again
+// when what it has for you changed while you were away. Its refreshes say so
 // (X-Portal-Refresh), so they don't count as use: a page left open still signs you out after
 // 12 hours. Without it, the pages work as they are, and show what was so when they loaded.
 (() => {
@@ -34,6 +35,8 @@
         if (chip() && freshChip && !chip().isEqualNode(freshChip)) chip().replaceWith(freshChip);
         else if (chip() && !freshChip) chip().remove();
         else if (!chip() && freshChip) document.querySelector(".tabs").after(freshChip);
+        const tab = document.getElementById("setup-tab"), freshTab = page.getElementById("setup-tab");
+        if (tab && freshTab && !tab.isEqualNode(freshTab)) tab.replaceWith(freshTab);
         const fresh = page.querySelector("main");
         if (!fresh) return;
         const open = new Set([...main.querySelectorAll("details[open][id]")].map((d) => d.id));
@@ -53,6 +56,26 @@
     };
     setInterval(refresh, every);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+  }
+
+  // Setup doesn't refresh, but when you come back to it, as after installing the app's update,
+  // it loads again if what it has for you changed. Not a page with a pairing code just made,
+  // which has another address.
+  if (location.pathname === "/portal/setup") {
+    document.addEventListener("visibilitychange", async () => {
+      if (document.hidden) return;
+      try {
+        const response = await fetch(location.pathname, {
+          headers: { "X-Portal-Refresh": "1" }, cache: "no-store", credentials: "same-origin",
+        });
+        if (!response.ok || response.redirected) return;
+        const page = new DOMParser().parseFromString(await response.text(), "text/html");
+        const tab = document.getElementById("setup-tab"), fresh = page.getElementById("setup-tab");
+        if (tab && fresh && !tab.isEqualNode(fresh)) location.reload();
+      } catch {
+        // The hub didn't answer; the page stays as it is.
+      }
+    });
   }
 
   // Tokens show as dots until you ask; Copy copies the config with the token either way.

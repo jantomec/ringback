@@ -59,11 +59,12 @@ func parsePortalPages() map[string]*template.Template {
 }
 
 // page is what every page's template gets: Data is the page's own; Hold, the hub's hold, is
-// in every signed-in page's bar.
+// in every signed-in page's bar, and so is SetupNeeds, which render fills in.
 type page struct {
 	Title, Page, CSRF, User, Updated, Error string
 	Refresh                                 int // seconds between refreshes; 0: none
 	Hold                                    holdView
+	SetupNeeds                              string // what Setup has for you, for its tab's dot, or ""
 	Data                                    any
 	Next                                    string       // the login's: the portal page to go to once signed in
 	Open                                    template.URL // a link the page opens at once (pairing's)
@@ -281,6 +282,9 @@ func holdForm(w http.ResponseWriter, r *http.Request, s *portalSession) {
 }
 
 func render(w http.ResponseWriter, status int, name string, p page) {
+	if p.User != "" {
+		p.SetupNeeds = partsSetUp(loadConfig()).needs()
+	}
 	var out bytes.Buffer
 	if err := portalPages[name].ExecuteTemplate(&out, "base", p); err != nil {
 		log("portal: can't show " + name + ": " + err.Error())
@@ -715,6 +719,7 @@ func logData() []logLine {
 type setupPart struct {
 	Done   bool
 	Status string // "gpu-tower is linked.", "Not set up yet."
+	Update bool   // set up, but older than what this hub has (uptodate.go)
 }
 
 type setupView struct {
@@ -722,13 +727,13 @@ type setupView struct {
 	PhoneHub, AgentHub, SpeechHub string
 	PrivateHub                    bool // the phone reaches the hub over a VPN (privateHub)
 	// A code just made to pair a speech node or a Mac (PairKind), as the command to run there.
-	PairKind, PairCommand, PairUntil             string
-	Config, SpeechToken, AgentToken, PushProblem string
-	SpeechSet, AgentSet                          bool
+	PairKind, PairCommand, PairUntil string
+	Config, SpeechToken, AgentToken  string
+	SpeechSet, AgentSet              bool
 	// The lines that install a speech node or an agent from the hub's own release, or "" for a
 	// hub built from a copy of the repository (installCommand).
 	SpeechInstall, AgentInstall string
-	Node, Mac, Phone, Push      setupPart
+	setupParts
 	// The portal's passkeys, or why there can be none (portal_passkeys.go).
 	Passkeys   []passkeyView
 	PasskeyWhy string
@@ -760,17 +765,6 @@ func setupData(a *portalAccount) setupView {
 		shown = "~/" + rest
 	}
 	set := func(token string) bool { return token != "" && token != "…" && token != "..." }
-	stateMu.Lock()
-	devices := loadDevices()
-	stateMu.Unlock()
-	seenMu.Lock()
-	seen := loadSeen()
-	seenMu.Unlock()
-	nodeNames, macNames := linked()
-	var macs []string
-	for _, mac := range macNames {
-		macs = append(macs, fmt.Sprint(mac["name"]))
-	}
 	v := setupView{Config: shown, SpeechToken: config["tokens.speech"], AgentToken: config["tokens.agent"],
 		SpeechSet: set(config["tokens.speech"]), AgentSet: set(config["tokens.agent"]), PrivateHub: privateHub(config),
 		SpeechInstall: installCommand("speech"), AgentInstall: installCommand("agent")}
@@ -781,26 +775,7 @@ func setupData(a *portalAccount) setupView {
 		base := hubURL()
 		v.PhoneHub, v.AgentHub, v.SpeechHub = base, base, "ws"+strings.TrimPrefix(base, "http")+"/speech"
 	}
-	v.Node = partSetUp(nodeNames, len(seen["speech"]), "speech node")
-	v.Mac = partSetUp(macs, len(seen["agent"]), "computer")
-	var phones, unpaired []string
-	for _, d := range devicesByName(devices) {
-		if d["key"] == "" {
-			unpaired = append(unpaired, orDefault(d["device"], "A phone"))
-		} else {
-			phones = append(phones, orDefault(d["device"], "A phone"))
-		}
-	}
-	switch {
-	case len(phones) == 1:
-		v.Phone = setupPart{true, phones[0] + " is paired."}
-	case len(phones) > 1:
-		v.Phone = setupPart{true, andList(phones) + " are paired."}
-	case len(unpaired) > 0:
-		v.Phone = setupPart{false, andList(unpaired) + " registered but hasn't paired yet."}
-	default:
-		v.Phone = setupPart{false, "No phone is paired yet."}
-	}
+	v.setupParts = partsSetUp(config)
 	if b, ok := latestApp(); ok {
 		v.AppAbout = "build " + strconv.Itoa(b.Build) + " (" + b.Version + ")"
 		if at, ok := parseISO8601(b.At); ok {
@@ -810,30 +785,18 @@ func setupData(a *portalAccount) setupView {
 			v.AppInstall = template.URL(installLink())
 		}
 	}
-	push := checkPush(config, devices)
-	switch {
-	case !push.set:
-		v.Push = setupPart{false, "Not set up yet."}
-	case push.problem != "":
-		v.Push, v.PushProblem = setupPart{false, "Set up, but " + push.problem + "."}, push.detail
-	default:
-		v.Push = setupPart{true, "Set up."}
-	}
-	if !v.Node.Done {
-		v.Node.Status = "Without one, the iPhone hears and speaks calls itself."
-	}
 	if a != nil {
 		v.Passkeys, v.PasskeyWhy = passkeysData(a)
 	}
 	switch {
 	case v.PasskeyWhy != "":
-		v.Passkey = setupPart{false, "This hub can't use them yet."}
+		v.Passkey = setupPart{Status: "This hub can't use them yet."}
 	case len(v.Passkeys) == 1:
-		v.Passkey = setupPart{true, "One passkey: " + v.Passkeys[0].Name + "."}
+		v.Passkey = setupPart{Done: true, Status: "One passkey: " + v.Passkeys[0].Name + "."}
 	case len(v.Passkeys) > 1:
-		v.Passkey = setupPart{true, plural(len(v.Passkeys), "passkey", "passkeys") + "."}
+		v.Passkey = setupPart{Done: true, Status: plural(len(v.Passkeys), "passkey", "passkeys") + "."}
 	default:
-		v.Passkey = setupPart{false, "Sign in with Face ID or Touch ID."}
+		v.Passkey = setupPart{Status: "Sign in with Face ID or Touch ID."}
 	}
 	needed := 0
 	for _, p := range []setupPart{v.Push, v.Mac, v.Phone} {
@@ -845,6 +808,22 @@ func setupData(a *portalAccount) setupView {
 	if needed == 3 {
 		v.Progress = "Everything calls need is set up. Open a part to see its steps, or to add another computer or phone."
 	}
+	updates := 0
+	for _, p := range []setupPart{v.Mac, v.Phone, v.Node} {
+		if p.Update {
+			updates++
+		}
+	}
+	if updates > 0 {
+		has := " has an update."
+		if updates > 1 {
+			has = " have updates."
+		}
+		if needed == 3 {
+			v.Progress = "Everything calls need is set up."
+		}
+		v.Progress += " " + plural(updates, "part", "parts") + has
+	}
 	return v
 }
 
@@ -852,11 +831,11 @@ func setupData(a *portalAccount) setupView {
 func partSetUp(linkedNow []string, seen int, kind string) setupPart {
 	switch {
 	case len(linkedNow) == 1:
-		return setupPart{true, linkedNow[0] + " is linked."}
+		return setupPart{Done: true, Status: linkedNow[0] + " is linked."}
 	case len(linkedNow) > 1:
-		return setupPart{true, andList(linkedNow) + " are linked."}
+		return setupPart{Done: true, Status: andList(linkedNow) + " are linked."}
 	case seen > 0:
-		return setupPart{true, plural(seen, kind+" has", kind+"s have") + " linked before, and none is linked now."}
+		return setupPart{Done: true, Status: plural(seen, kind+" has", kind+"s have") + " linked before, and none is linked now."}
 	}
-	return setupPart{false, "None has linked yet."}
+	return setupPart{Status: "None has linked yet."}
 }

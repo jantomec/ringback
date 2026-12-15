@@ -139,6 +139,10 @@ code { font-size: 0.9em; }
   font-weight: 600;
 }
 .tabs a[aria-current="page"] .ic { color: var(--accent); }
+/* Setup has something for you: a part to set up, or with an update. A dot, not a count, as the
+   dock's one number is the calls waiting; --wait-text, as --wait is too faint on white. */
+.tab-icon { position: relative; display: inline-flex; }
+.tab-dot { position: absolute; top: -3px; right: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--wait-text); }
 .out { margin: 0; }
 button.link {
   font: inherit;
@@ -573,7 +577,8 @@ span.badge.wait { color: var(--wait-text); background: color-mix(in srgb, var(--
 
 /* Setup. */
 /* Setup: a checklist, a part each, in a fixed order. What's still to do is open with its steps,
-   what's done closed, with a tick and the word Done; optional parts closed, until opened. */
+   what's done closed, with a tick and the word Done; optional parts closed, until opened. One
+   with an update is open too, the update first and its steps folded under it. */
 .task { margin-top: 12px; border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow); overflow: hidden; }
 .task > summary { display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 12px 16px; list-style: none; cursor: pointer; color: inherit; }
 .task > summary::-webkit-details-marker { display: none; }
@@ -593,8 +598,9 @@ span.badge.wait { color: var(--wait-text); background: color-mix(in srgb, var(--
 .task h2 { margin: 0; font: 600 17px/1.3 var(--display); letter-spacing: -0.01em; }
 .task .tick { flex: none; width: 30px; height: 30px; color: var(--good); }
 .status-word { flex: none; font-size: 13px; font-weight: 600; white-space: nowrap; }
-.status-word.todo, .status-word.optional { padding: 3px 10px; border-radius: 999px; }
+.status-word.todo, .status-word.optional, .status-word.update { padding: 3px 10px; border-radius: 999px; }
 .status-word.todo { background: color-mix(in srgb, var(--accent) 13%, transparent); color: var(--accent); }
+.status-word.update { background: color-mix(in srgb, var(--wait) 16%, transparent); color: var(--wait-text); }
 .status-word.optional { background: var(--fill); color: var(--muted); }
 .status-word.done { color: var(--good-text); font-weight: 500; }
 .task-body { padding: 0 22px 22px 58px; }
@@ -603,6 +609,11 @@ span.badge.wait { color: var(--wait-text); background: color-mix(in srgb, var(--
 .task-body pre.code, .task-body .snippet { margin-left: 36px; }
 .task-body .snippet pre.code { margin-left: 0; }
 .task-body .notice { margin: 12px 0 0; }
+.task-body .lead-in { margin: 0 0 12px; max-width: 68ch; }
+.task-body .lead-in + pre.code { margin-left: 0; }
+.steps { margin-top: 18px; }
+.steps > summary { color: var(--accent); cursor: pointer; }
+.steps > .about { margin-top: 12px; }
 .task-body p code, .foot code { overflow-wrap: anywhere; }
 .step { display: flex; gap: 12px; align-items: baseline; margin: 20px 0 0; }
 .step .n {
@@ -750,6 +761,7 @@ button.primary:hover, a.primary:hover { background: color-mix(in srgb, var(--acc
   }
   .tabs a { flex: 1; flex-direction: column; gap: 2px; padding: 6px 2px 5px; font-size: 11px; }
   .tabs a .ic { width: 22px; height: 22px; color: var(--text); }
+  .tab-dot { top: -2px; right: -5px; width: 9px; height: 9px; }
   .chip {
     flex-direction: column;
     justify-content: center;

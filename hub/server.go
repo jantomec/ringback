@@ -199,6 +199,9 @@ func keepPhone(body map[string]any) error {
 	if err := registerDevice(token, environment, device, notificationToken, onDevice, hours); err != nil {
 		return err
 	}
+	if err := keepAppRuns(token, body); err != nil {
+		return err
+	}
 	registeredAgain(token, notificationToken)
 	// Its own voice turned on: the calls that waited for speech can be talked through now.
 	if ids := waitingFor("no speech"); onDevice == "yes" && was != "yes" && len(ids) > 0 {
@@ -371,6 +374,9 @@ func checkIn(body map[string]any) (map[string]any, error) {
 			log("check from …" + suffix(token, 8) + ": work hours that can't be read, left out")
 		}
 	}
+	if err := keepAppRuns(token, body); err != nil {
+		return nil, err
+	}
 	return ok, checkedIn(token, hours)
 }
 
@@ -426,6 +432,9 @@ func event(body map[string]any) (map[string]any, error) {
 func waiting(body map[string]any) (map[string]any, error) {
 	token, device, err := pairedPhone(body)
 	if err != nil {
+		return nil, err
+	}
+	if err := keepAppRuns(token, body); err != nil {
 		return nil, err
 	}
 	calls, err := listWaiting()

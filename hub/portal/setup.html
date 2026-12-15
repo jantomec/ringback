@@ -24,9 +24,17 @@ key_file = "~/.config/ringback/AuthKey_XYZ9876543.p8"</pre>
   </div>
 </details>
 
-<details class="task{{if .Mac.Done}} done{{end}}" id="mac"{{if or (not .Mac.Done) (eq .PairKind "agent")}} open{{end}}>
+<details class="task{{if .Mac.Done}} done{{end}}" id="mac"{{if or (not .Mac.Done) .Mac.Update (eq .PairKind "agent")}} open{{end}}>
   {{- template "task-summary" (task "Computers" "m-mac" .Mac false)}}
   <div class="task-body">
+    {{- if .Mac.Update}}
+    <p class="lead-in">{{if .AgentInstall}}On a computer that's behind, run this. It updates the agent and the mod, and restarts the agent:{{else}}On a computer that's behind, update the agent from the repository.{{end}}</p>
+    {{- with .AgentInstall}}
+    <pre class="code">{{.}}</pre>
+    {{- end}}
+    <details class="steps"{{if eq .PairKind "agent"}} open{{end}}>
+    <summary>Setup steps</summary>
+    {{- end}}
     <p class="about">Each computer whose Claude Code sessions call you, on macOS or Linux. To add another, follow these steps on it.</p>
     {{- if .AgentInstall}}
     <div class="step"><span class="n">1</span><p>On the computer, install the agent from this hub's release, with the ringback mod, which every Claude Code session then loads (<code>~/.claude/skills/ringback</code>). The same line updates them later.</p></div>
@@ -55,16 +63,26 @@ token = "<span class="secret" data-secret="{{.AgentToken}}">••••••�
     <div class="step"><span class="n">4</span><p>Load the ringback mod in Claude Code, for every session, in <code>~/.claude/settings.json</code>; then <code>/ringback</code> in a session turns calling on:</p></div>
     <pre class="code">{ "env": { "CLAUDE_CODE_PLUGIN_DIRS": "/path/to/ringback/mod" } }</pre>
     {{- end}}
+    {{- if .Mac.Update}}
+    </details>
+    {{- end}}
   </div>
 </details>
 
-<details class="task{{if .Phone.Done}} done{{end}}" id="phone"{{if not .Phone.Done}} open{{end}}>
+<details class="task{{if .Phone.Done}} done{{end}}" id="phone"{{if or (not .Phone.Done) .Phone.Update}} open{{end}}>
   {{- template "task-summary" (task "Phone" "m-phone" .Phone false)}}
   <div class="task-body">
+    {{- if .Phone.Update}}
+    <p class="lead-in">Tap this in Safari on the iPhone. iOS asks you to confirm, and installs it once no call is on. Then open Ringback, so this hub sees the new build.</p>
+    <p><a class="primary" href="{{.AppInstall}}">Update Ringback</a></p>
+    <details class="steps">
+    <summary>Setup steps</summary>
+    {{- end}}
     <p class="about">The iPhone the calls ring, with the ringback app.</p>
     <div class="step"><span class="n">1</span><p>Install the app on the iPhone from Xcode, as the repository's <code>docs/setup.md</code> says{{if .PrivateHub}}, with the VPN it reaches this hub over, such as Nebula, on the phone too{{end}}. After that, a Mac uploads each new build to this hub, and the app offers it with Update.</p></div>
-    {{- if .AppInstall}}
-    <p>On the iPhone, install the build on this hub, {{.AppAbout}}. iOS asks you to confirm, then installs it in place of the app, keeping its settings and pairing.</p>
+    {{- if .Phone.Update}}
+    {{- else if .AppInstall}}
+    <p>On the iPhone, install the build on this hub, {{.AppAbout}}. iOS asks you to confirm, then installs it in place of the app, keeping its settings and pairing, once no call is on.{{with .PhoneUnsaid}} {{.}} hasn't said which build it has, as builds from before this hub's didn't.{{end}}</p>
     <p><a class="primary" href="{{.AppInstall}}">Install Ringback</a></p>
     {{- else if .AppWhy}}
     <p>This hub has the app's {{.AppAbout}}, but the iPhone can't install it from here: {{.AppWhy}}.</p>
@@ -72,12 +90,23 @@ token = "<span class="secret" data-secret="{{.AgentToken}}">••••••�
     <div class="step"><span class="n">2</span><p>In the app's settings, from the gear at the top of Recents or Sessions, under Hub, set the hub's Address, so the app can reach it:</p></div>
     <pre class="code">{{.PhoneHub}}</pre>
     <div class="step"><span class="n">3</span><p>Open the app and allow notifications. Its banner says the hub needs the phone paired: tap Pair, sign in to this portal on the phone, and tap Pair this phone. Ringback opens and pairs, and the phone shows on the status page's map. To start from the portal instead, open <a href="/portal/pair">Pair this phone</a> on the iPhone.</p></div>
+    {{- if .Phone.Update}}
+    </details>
+    {{- end}}
   </div>
 </details>
 
-<details class="task{{if .Node.Done}} done{{end}}" id="node"{{if eq .PairKind "speech"}} open{{end}}>
+<details class="task{{if .Node.Done}} done{{end}}" id="node"{{if or .Node.Update (eq .PairKind "speech")}} open{{end}}>
   {{- template "task-summary" (task "Speech node" "m-node" .Node true)}}
   <div class="task-body">
+    {{- if .Node.Update}}
+    <p class="lead-in">{{if .SpeechInstall}}Run this on it, which updates it and restarts it:{{else}}Update it from the repository.{{end}}</p>
+    {{- with .SpeechInstall}}
+    <pre class="code">{{.}}</pre>
+    {{- end}}
+    <details class="steps"{{if eq .PairKind "speech"}} open{{end}}>
+    <summary>Setup steps</summary>
+    {{- end}}
     <p class="about">A Linux computer with an NVIDIA GPU that hears and speaks calls, better than the iPhone does by itself.</p>
     {{- if .SpeechInstall}}
     <div class="step"><span class="n">1</span><p>On that computer, install it from this hub's release, into <code>~/ringback-speech</code> (2.7 GB to download). The same line updates it later.</p></div>
@@ -100,6 +129,9 @@ token = "<span class="secret" data-secret="{{.SpeechToken}}">••••••�
     <div class="step"><span class="n">3</span><p>Install it as a service: it starts now, at boot, and again whenever it stops. It links to the hub and shows on the status page's map.</p></div>
     <pre class="code">~/ringback-speech/bin/ringback-speech install
 journalctl --user -u ringback-speech -f      # its log</pre>
+    {{- if .Node.Update}}
+    </details>
+    {{- end}}
   </div>
 </details>
 
@@ -139,13 +171,13 @@ journalctl --user -u ringback-speech -f      # its log</pre>
 
 {{define "task-summary"}}
   <summary>
-    {{- if .Part.Done}}
+    {{- if and .Part.Done (not .Part.Update)}}
     <svg class="tick" aria-hidden="true"><use href="#b-done"/></svg>
     {{- else}}
     <span class="lead" aria-hidden="true"><svg class="ic"><use href="#{{.Icon}}"/></svg></span>
     {{- end}}
     <span class="body"><h2>{{.Title}}</h2><span class="sub">{{.Part.Status}}</span></span>
-    <span class="status-word {{if .Part.Done}}done{{else if .Optional}}optional{{else}}todo{{end}}">{{if .Part.Done}}Done{{else if .Optional}}Optional{{else}}To do{{end}}</span>
+    <span class="status-word {{if .Part.Update}}update{{else if .Part.Done}}done{{else if .Optional}}optional{{else}}todo{{end}}">{{if .Part.Update}}Update{{else if .Part.Done}}Done{{else if .Optional}}Optional{{else}}To do{{end}}</span>
   </summary>
 {{- end}}
 

@@ -19,7 +19,7 @@ at most 5 s, or 15 s for `/offer`, `/answered`, `/claude-app`, `/reask`, `/cance
 | Endpoint | What it's for |
 |---|---|
 | `/pair` | trades a pairing code (`code`, valid 10 minutes, once) for the phone's key, registering it with what `/register` takes; answers `{"key": "…"}` (64 hex characters), or 403 `{"error": "pairing code not valid"}` |
-| `/register` | the phone's push tokens and name, its work hours, and whether its On-device voice is on, with its key; with a new push token and the key, the phone moves to the new token |
+| `/register` | the phone's push tokens and name, its work hours, and whether its On-device voice is on, with its key; with a new push token and the key, the phone moves to the new token. As `/pair`, `/check` and `/waiting` do, it carries the app's build (`app_build`, a number, and `app_version`), which the hub keeps for the portal's Setup |
 | `/check` | the connection check: every 30 min the hub wakes the phone with a background push, and the app answers here; its work hours come along. Without a token it only says the hub was reached |
 | `/events` | what happened to a call: rang, answered, ended and how long it lasted, called now, sent to the Claude app |
 | `/waiting` | the calls that wait, for Recents, and the hold switch; with `app`, the build of the app the hub keeps (`version`, `build`, `note`, `at`), if it keeps one |

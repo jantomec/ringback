@@ -574,8 +574,8 @@ func TestSetupChecklist(t *testing.T) {
 	}
 
 	done := fresh
-	done.Push, done.Mac, done.Phone = setupPart{true, "Set up."}, setupPart{true, "build-box is linked."}, setupPart{true, "iPhone is paired."}
-	done.Node, done.Passkey = setupPart{true, "gpu-box is linked."}, setupPart{true, "One passkey: iPhone."}
+	done.Push, done.Mac, done.Phone = setupPart{Done: true, Status: "Set up."}, setupPart{Done: true, Status: "build-box is linked."}, setupPart{Done: true, Status: "iPhone is paired."}
+	done.Node, done.Passkey = setupPart{Done: true, Status: "gpu-box is linked."}, setupPart{Done: true, Status: "One passkey: iPhone."}
 	done.Progress = "Everything calls need is set up."
 	page = render(done)
 	for _, id := range []string{"push", "mac", "phone", "node", "passkeys"} {
