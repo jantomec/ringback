@@ -633,7 +633,8 @@ calls don't pile up there or show in `/resume`.
 The app's Sessions tab lists your sessions with ringback on, on every Mac, a card each: the
 project, its latest briefing's subject and when, or since when ringback has been on, and a
 call of the session's that waits. A session listens while its mod collects from the agent,
-once a second; one that hasn't for 30 s isn't listening. Each agent tells the hub which of its
+once a second; one that hasn't for 30 s isn't listening, nor is one that checks in with
+ringback off (Starting a session from the phone). Each agent tells the hub which of its
 sessions listen whenever that changes, and every 30 s; the hub drops an agent's sessions when
 its link drops, as when its Mac sleeps. The app fetches them every 3 s while the tab shows.
 
@@ -670,8 +671,13 @@ call it like any other.
   as the voice's own model. So the agent knows every session running on its Mac, and the
   answer to a check-in switches ringback on when the phone asks. Off goes to a session that
   listens as a message it collects within a second; only to a mod that says it takes it, as
-  one from before would take it for something the voice passed on. Sessions reload the mod by
-  themselves when its files change.
+  one from before would take it for something the voice passed on. Once it's off, its next
+  check-in takes it off the sessions that listen, so off shows about as soon as on (fixed
+  2026-12-15: before, it counted as listening for 30 s after its last collect, so turning it off
+  seemed to fail on the phone and the portal, and turning it on again meanwhile did nothing). Not
+  if it collected within the last 2 s, unless that collect took the off: then the same session is
+  open twice, and on in the other copy. Sessions reload the mod by themselves when its files
+  change.
 - **Sessions.** The sessions you can call are its cards, under Ringback On; those running with
   ringback off are listed below them, under Ringback Off, each with Turn On. A card's menu
   (hidden during a call) and its details' Ringback switch turn ringback off; only when a call
@@ -685,7 +691,8 @@ call it like any other.
   listens. Researched before building (best practices from Apple's guidelines, Home, Find My,
   the Claude app): one list of what runs, the state shown in place, no confirmation for what
   the phone can undo, and failures on the item, not in an alert.
-- **The portal** has the same: Sessions and Start a Session ("The hub's portal").
+- **The portal** has the same: Sessions and Start a Session ("The hub's portal"), with the
+  switch's progress in its button.
 - **"Connect to it instead".** A project's page in the sheet lists its running sessions first:
   one with ringback off has Turn On, rather than a second copy; resuming a running session
   switches ringback on in it.
@@ -1125,6 +1132,17 @@ every 5 s by a small script, with no framework; light and dark, and laid out for
   projects, as the app's + does: New Session, a running session's Turn On, and Resume. The
   pages name a session by the start of its ID, as they do a call, and the hub finds the whole
   one in what the Mac last said.
+- **Turn On and Turn Off** show their own progress: a ring turns in the button you pressed, at
+  the same width, until it's the new state's button, while the row's line says "Turning ringback
+  off…", and after 10 s "Still waiting for" its computer. A refusal, or no confirmation in 15 s
+  turning on or 40 s turning off (an agent from before 2026-12-15 takes 30), brings the old
+  button back with why in the row, until you try again, it happens after all or 10 min pass. The
+  page refreshes every second meanwhile, in place, so the button keeps the focus and the row its
+  place, though those with ringback on come first when it's loaded anew. A screen reader hears
+  the switch start and how it ended. Without the script the form works as any, and the page loads
+  again every 2 s until it's done. Researched before building (how buttons show progress, and
+  what Safari and screen readers do with a disabled one): a ring alone, no tick after, and a
+  button that can't be pressed again rather than a disabled one, which would lose the focus.
 - **Log:** the hub's last 500 lines, newest first.
 - **Setup:** a checklist of the parts, in a fixed order, the needed ones first (Apple push,
   computers, the phone), then the optional ones (a speech node, passkeys), with how many of the
@@ -1693,6 +1711,14 @@ how things look):
   (`TestPortalSessions`, and snapshots in WebKit at a phone's width, light and dark); not yet
   from the agent's service or the phone, and the app's screens for them not yet seen
   (`tools/app-screens` doesn't photograph them);
+- the portal's Turn On and Turn Off showing their progress, and off showing at the session's next
+  check-in (2026-12-15): the hub's tests (`TestPortalSwitching`: pending, confirmed, given up and
+  refused) and the agent's (`TestOffShowsAtTheNextCheckIn`, and a waiting call dropped then); the
+  page in WebKit at 390 and 1100 px, light and dark, with a stand-in computer: in every frame the
+  same button at the same place and width, through its refreshes and one that came late, the
+  focus kept; and the form without the script. With the real hub and agent and a stand-in for
+  the mod, off took 2.5–3.5 s in four tries, against 31.5 s with the agent from before. Not yet:
+  on the phone, with a real session, or heard in VoiceOver;
 - calling a session by Siri (Calling a session by Siri): matching the names (`tools/siri-names`,
   19 of 19), and the app with its Siri extension signed and installed on the phone; not yet
   tried on the phone;

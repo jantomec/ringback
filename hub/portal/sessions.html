@@ -6,6 +6,7 @@
 <p class="lede">The Claude Code sessions running on your computers. With ringback on, a session calls you and you can call it from the app; off, it keeps running, but can't call you, and you can't call it.</p>
 <p><a class="btn" href="/portal/start">Start a Session</a></p>
 {{- if .Starting}}
+<section id="starting">
 <h2>Starting</h2>
 <div class="group">
   {{- range .Starting}}
@@ -19,54 +20,42 @@
   </div>
   {{- end}}
 </div>
+</section>
 {{- end}}
 {{- range .Macs}}
 {{- $mac := .Name}}
+<section id="on-{{.ID}}">
 <h2><span class="on-mac"><svg class="ic" aria-hidden="true"><use href="#m-mac"/></svg><span>{{.Name}}</span></span></h2>
 <div class="group">
-  {{- range .On}}
-  <div class="row session">
-    <span class="lead ok" aria-hidden="true"><svg class="ic"><use href="#t-calls"/></svg></span>
+  {{- /* One row for a session with ringback on or off, pending or not: the script updates it in
+  place (portal.js), and shows it as pending at once when you press its button. */}}
+  {{- range .Rows}}
+  <div class="row switchable" id="s-{{.Short}}" data-say="{{.Say}}"{{if .Pending}} data-pending{{end}}>
+    <span class="lead{{if .On}} ok{{end}}" aria-hidden="true"><svg class="ic"><use href="#{{if .On}}t-calls{{else}}t-sessions{{end}}"/></svg></span>
     <div class="body">
       <div class="title">{{.Project}}{{if .Waiting}} <span class="badge">{{if .Question}}Question{{else}}Call{{end}} waiting</span>{{end}}</div>
-      <div class="sub">{{if .Subject}}{{.Subject}}{{else}}No briefing yet{{end}}</div>
-      <div class="sub quiet">{{if .Pending}}{{.Pending}}{{else}}{{.Since}}{{end}}</div>
+      {{- with .Subject}}<div class="sub">{{.}}</div>{{end}}
     </div>
-    {{- if not .Pending}}
+    <div class="state{{if .Failed}} bad{{end}}">{{.State}}</div>
     <form method="post" action="/portal/ringback"{{if .Waiting}} data-confirm="{{if .Question}}Its question goes to the terminal on its computer, and its waiting call won't ring.{{else}}Its waiting call won't ring.{{end}} Turn ringback off?"{{end}}>
       <input type="hidden" name="csrf" value="{{$.CSRF}}">
       <input type="hidden" name="mac" value="{{$mac}}">
       <input type="hidden" name="session" value="{{.Short}}">
-      <input type="hidden" name="ringback" value="off">
-      <button type="submit" class="btn plain">Turn Off</button>
+      <input type="hidden" name="ringback" value="{{if .On}}off{{else}}on{{end}}">
+      <button type="{{if .Pending}}button{{else}}submit{{end}}" class="btn{{if .On}} plain{{end}} switch"{{if .Pending}} aria-disabled="true"{{end}}>
+        <span class="label">Turn {{if .On}}Off{{else}}On{{end}}</span>
+        <span class="ring" aria-hidden="true"></span>
+        <span class="doing visually-hidden">Turning ringback {{if .On}}off{{else}}on{{end}} in {{.Project}}…</span>
+      </button>
     </form>
-    {{- end}}
   </div>
-  {{- end}}
-  {{- range .Off}}
-  <div class="row session">
-    <span class="lead" aria-hidden="true"><svg class="ic"><use href="#t-sessions"/></svg></span>
-    <div class="body">
-      <div class="title">{{.Project}}</div>
-      <div class="sub quiet">{{if .Pending}}{{.Pending}}{{else}}Ringback off{{end}}</div>
-    </div>
-    {{- if not .Pending}}
-    <form method="post" action="/portal/ringback">
-      <input type="hidden" name="csrf" value="{{$.CSRF}}">
-      <input type="hidden" name="mac" value="{{$mac}}">
-      <input type="hidden" name="session" value="{{.Short}}">
-      <input type="hidden" name="ringback" value="on">
-      <button type="submit" class="btn">Turn On</button>
-    </form>
-    {{- end}}
-  </div>
-  {{- end}}
-  {{- if and (not .On) (not .Off)}}
+  {{- else}}
   <div class="row empty">No Claude Code session is running on this computer.</div>
   {{- end}}
 </div>
+</section>
 {{- else}}
 <div class="group"><div class="row empty">No computer with sessions is awake and linked to the hub.</div></div>
 {{- end}}
-<p class="foot">A computer that's asleep isn't listed. Turning ringback on takes up to 5 s, as the session checks in with its computer.</p>
+<p class="foot">A computer that's asleep isn't listed. Turning ringback on or off takes a few seconds, as the session checks in with its computer.</p>
 {{end}}{{end}}

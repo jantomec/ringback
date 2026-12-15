@@ -79,3 +79,28 @@ func TestHeldCallOfASessionThatLeft(t *testing.T) {
 	line := a.waitLog("call "+callID[:8]+": its session no longer listens, so it won't ring", time.Second)
 	check(t, "and logged", strings.Contains(line, "won't ring"), line)
 }
+
+// Ringback switched off from the phone while a call waits: at the session's next check-in the
+// call is dropped, while the session would still count as listening by its last collect.
+func TestHeldCallOfASessionSwitchedOff(t *testing.T) {
+	withTimes(t, 30*time.Second, time.Hour)
+	oldListening, oldTick := listeningFor, tick
+	listeningFor, tick = time.Hour, 50*time.Millisecond
+	t.Cleanup(func() { listeningFor, tick = oldListening, oldTick })
+	hub, a := heldAgent(t)
+	a.calls.mu.Lock()
+	a.calls.started = time.Now().Add(-2 * time.Hour)
+	a.calls.mu.Unlock()
+	collect := "/sessions/s12-session/messages?project=demo&switches=1"
+	a.mod("GET", collect, nil)
+	callID, _ := a.placeCall("s12-session", "Lint", "Lint is clean.")
+	from := hub.mark()
+	if dropped, _ := hub.wait(from, 300*time.Millisecond, is("drop")); dropped != nil {
+		t.Fatalf("a listening session's call was dropped: %v", dropped)
+	}
+	a.calls.switchRingback("s12-session", false)
+	a.mod("GET", collect, nil)
+	a.mod("GET", "/sessions/s12-session/presence?project=demo", nil)
+	dropped, _ := hub.wait(from, 3*time.Second, is("drop"))
+	check(t, "the call that waited is dropped", dropped != nil && dropped["call_id"] == callID, dropped)
+}

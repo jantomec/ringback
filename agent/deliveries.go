@@ -85,6 +85,8 @@ func (c *Calls) sessionReport(session, call string) string {
 	last, seen := c.seen.get(session)
 	listening := seen && now.Sub(last) < 10*time.Second
 	switch {
+	case !listening && c.isPresent(session):
+		lines = append(lines, "The session isn't listening: Claude Code runs there, but ringback is switched off in it.")
 	case !seen:
 		lines = append(lines, "The session's ringback mod hasn't asked for messages since the agent started, so the "+
 			"session isn't listening: Claude Code there may be closed, or ringback switched off in it.")

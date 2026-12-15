@@ -8,6 +8,9 @@
 {{- with .Open}}
 <meta http-equiv="refresh" content="0;url={{.}}">
 {{- end}}
+{{- with .Reload}}
+<noscript><meta http-equiv="refresh" content="{{.}}"></noscript>
+{{- end}}
 <title>{{.Title}} · ringback hub</title>
 <link rel="stylesheet" href="/portal/static/portal.css">
 <link rel="icon" href="/portal/static/icon.svg" type="image/svg+xml">
@@ -58,6 +61,9 @@
 <main{{if .Refresh}} data-refresh="{{.Refresh}}"{{end}}>
 {{template "content" .}}
 </main>
+{{- if eq .Page "sessions"}}
+<div class="visually-hidden" role="status" id="said"></div>
+{{- end}}
 </body>
 </html>
 {{end}}

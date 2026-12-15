@@ -97,8 +97,9 @@ var (
 	// rememberFor is how long a forgotten call is remembered, so you can call it back: a day.
 	rememberFor = 24 * 3600.0
 	// listeningFor: a session whose mod hasn't collected its messages for this long isn't
-	// listening: ringback is off in it, or it has ended. While it's on, the mod collects once
-	// a second. RINGBACK_LISTENING overrides it, for checks.
+	// listening: it has ended, or ringback is off in it, which its check-in says sooner
+	// (checkIn). While it's on, the mod collects once a second. RINGBACK_LISTENING overrides
+	// it, for checks.
 	listeningFor = envSeconds("RINGBACK_LISTENING", 30)
 	// publishEvery is how often the hub hears which sessions listen, for the app's Sessions tab,
 	// when nothing changed. A change goes at once, or changedRetry after a try that failed.
@@ -654,6 +655,8 @@ type Calls struct {
 	present  map[string]presence
 	switchOn map[string]bool
 	switches map[string]bool
+	// The sessions whose last collect took the phone's off.
+	tookOff map[string]bool
 
 	asking  sync.Mutex
 	awake   *exec.Cmd
@@ -672,6 +675,7 @@ func newCalls(hub placer, log func(string), state string) *Calls {
 		owed: map[string]time.Time{}, deliveries: map[string][]*delivery{}, turning: map[string]turning{},
 		projects: newProjects(projectsFile(state), log),
 		present:  map[string]presence{}, switchOn: map[string]bool{}, switches: map[string]bool{},
+		tookOff: map[string]bool{},
 	}
 }
 
@@ -1512,6 +1516,12 @@ func (c *Calls) collect(session, project, cwd, turning string) []Message {
 	}
 	c.working(session, turning)
 	messages := c.waiting[session]
+	delete(c.tookOff, session)
+	for _, m := range messages {
+		if m.Kind == "ringback" {
+			c.tookOff[session] = true
+		}
+	}
 	if len(messages) > 0 {
 		delete(c.waiting, session)
 		c.taken(session, messages)

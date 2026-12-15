@@ -482,6 +482,43 @@ span.badge.wait { color: var(--wait-text); background: color-mix(in srgb, var(--
 .btn.plain { background: var(--fill); color: var(--text); }
 .btn.plain:hover { background: color-mix(in srgb, var(--text) 14%, transparent); }
 
+/* A session on Sessions, with its Turn On or Turn Off. How switching it goes is in its line of
+   state, not beside the button; every row has room for a subject, so a row keeps its height and
+   its button its place, whether the hub knows the session's subject or not. */
+.row.switchable {
+  display: grid;
+  grid-template: "lead body button" auto "lead state button" auto / 30px minmax(0, 1fr) auto;
+  align-content: center;
+  gap: 1px 12px;
+  min-height: 87px;
+}
+.switchable > .lead { grid-area: lead; }
+.switchable > .body { grid-area: body; }
+.switchable > form { grid-area: button; }
+.state { grid-area: state; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.state.bad { color: var(--bad-text); }
+/* The button is its own progress: while the switch is pending a ring takes its label's place, in
+   the same button at the same width. */
+.btn.switch { position: relative; min-width: 88px; }
+.switch .ring, .switch .doing { display: none; }
+.switch[aria-disabled="true"] { cursor: default; }
+.switch[aria-disabled="true"] .label { visibility: hidden; }
+.switch[aria-disabled="true"] .doing { display: block; }
+.switch[aria-disabled="true"] .ring {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 16px;
+  height: 16px;
+  margin: auto;
+  border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: turn 0.8s linear infinite;
+}
+@keyframes turn { to { transform: rotate(360deg); } }
+@keyframes fade { from { opacity: 1; } to { opacity: 0.35; } }
+
 /* Label and value, as in Settings. */
 .facts { margin: 0; padding-bottom: 4px; }
 .facts > div {
@@ -816,6 +853,8 @@ button.primary:hover, a.primary:hover { background: color-mix(in srgb, var(--acc
   .row { align-items: flex-start; }
   .row .meta { padding-top: 2px; white-space: normal; max-width: 42%; }
   .row.session { flex-wrap: wrap; row-gap: 3px; }
+  /* What a switch says gets the row's width: beside the button it would wrap. */
+  .row.switchable { grid-template: "lead body button" auto ". state state" auto / 30px minmax(0, 1fr) auto; align-content: start; }
   .row.session .meta { flex-direction: row; justify-content: flex-start; gap: 10px; width: 100%; max-width: 100%; padding: 0; }
   .events { margin-left: 30px; }
   .events li { grid-template-columns: 1fr; }
@@ -827,4 +866,5 @@ button.primary:hover, a.primary:hover { background: color-mix(in srgb, var(--acc
 @media (prefers-reduced-motion: reduce) {
   .chip.on, .hold-card.on, .flow, .p-hub .halo { animation: none !important; }
   .flow { display: none; }
+  .switch[aria-disabled="true"] .ring { animation: fade 1s ease-in-out infinite alternate; }
 }

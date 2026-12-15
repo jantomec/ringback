@@ -11,8 +11,13 @@ import (
 	"time"
 )
 
-// presentFor is how long a check-in counts: the mod checks in every 5 s.
-const presentFor = 15 * time.Second
+const (
+	// presentFor is how long a check-in counts: the mod checks in every 5 s.
+	presentFor = 15 * time.Second
+	// collectsWithin is how recent a session's last collect is while ringback is on in it: its
+	// mod collects every second.
+	collectsWithin = 2 * time.Second
+)
 
 // presence is a session running with ringback off, as its mod last checked in.
 type presence struct {
@@ -30,6 +35,14 @@ func (c *Calls) checkIn(session, project, folder string) map[string]any {
 		c.notifyChanged()
 	}
 	c.present[session] = presence{time.Now(), project, folder}
+	// Ringback is off where it checks in, so it no longer listens, rather than for listeningFor
+	// more, when the phone and the portal would still list it as on. But the same session can be
+	// open twice, on in the other copy: that one collected just now, and not the phone's off.
+	if last, ok := c.seen.get(session); ok && (c.tookOff[session] || time.Since(last) > collectsWithin) {
+		c.seen.pop(session)
+		delete(c.tookOff, session)
+		c.notifyChanged()
+	}
 	// Remembered as one that has had ringback on is: once it's closed, the phone can resume it.
 	c.projects.remember(session, folder, c.titles.of(session))
 	if c.switchOn[session] {

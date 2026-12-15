@@ -10,6 +10,7 @@ package main
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"sort"
 	"strings"
 	"sync"
@@ -17,9 +18,16 @@ import (
 )
 
 const (
-	// switchPatience is how long a switch shows as pending: on takes up to 5 s, as the
-	// session checks in.
-	switchPatience = 15 * time.Second
+	// Turning ringback on or off takes up to about 5 s, as the session checks in. Its row shows
+	// it as pending meanwhile; after switchSlow, that it still waits for the computer; and after
+	// onPatience or offPatience, that the computer didn't confirm. Off gets longer: an agent
+	// from before 2026-12-15 lists a session as on for 30 s after it's off.
+	switchSlow  = 10 * time.Second
+	onPatience  = 15 * time.Second
+	offPatience = 40 * time.Second
+	// switchTold is how long the row says a switch failed, unless it's tried again or happens
+	// after all.
+	switchTold = 10 * time.Minute
 	// startPatience is how long a started session shows as starting before the page says it
 	// may be waiting at the Mac (StartingSession.patience in the app).
 	startPatience = 30 * time.Second
@@ -31,15 +39,21 @@ type sessionsPage struct {
 	Macs     []macSessions
 	Starting []startingRow
 	Any      bool
+	Pending  bool // a session is being switched
 }
 
 type macSessions struct {
-	Name    string
-	On, Off []sessionRow
+	Name, ID string // ID is the name as its section's id, which can't have a space
+	Rows     []sessionRow
 }
 
 type sessionRow struct {
-	Short, Project, Subject, Since, Pending string
+	Short, Project, Subject string
+	On                      bool
+	// State is the line that says whether ringback is on, or how switching it goes: Pending, or
+	// Failed and why. Say is what a screen reader hears of it once it's settled.
+	State, Say      string
+	Pending, Failed bool
 	// A call of its waits, and whether it asks something: turning ringback off drops it.
 	Waiting, Question bool
 }
@@ -54,15 +68,47 @@ var (
 	sessionsMu      sync.Mutex
 	portalSwitching = map[string]portalSwitch{} // session ID → switched
 	portalStarting  = map[string]portalStart{}  // session ID → started
-	// The whole session IDs and project IDs the start page startOffered, by Mac and the start of
+	// What each running session's row last said it was about while ringback was on: its row
+	// still says so once it's off, as the agent gives no subject then.
+	lastAbout = map[string]string{}
+	// The whole session IDs and project IDs the start page offered, by Mac and the start of
 	// the session's ID, kept a while for its forms.
 	startOffered   = map[string]map[string]string{}
 	startOfferedAt time.Time
 )
 
 type portalSwitch struct {
-	on bool
-	at time.Time
+	on      bool
+	at      time.Time
+	refused string // why its Mac didn't take it, in words for the portal
+}
+
+// show puts in the session's row how the switch goes.
+func (sw portalSwitch) show(row *sessionRow, mac string) {
+	waited, patience := now().Sub(sw.at), offPatience
+	if sw.on {
+		patience = onPatience
+	}
+	switch {
+	case sw.refused != "":
+		row.State, row.Failed = sw.refused, true
+	case waited >= patience:
+		row.State, row.Failed = mac+" didn't confirm. Try again, or check the session on its computer.", true
+	case waited >= switchSlow:
+		row.State, row.Pending = "Still waiting for "+mac+"…", true
+	default:
+		row.State, row.Pending = "Turning ringback "+onOff(sw.on)+"…", true
+	}
+	if row.Failed {
+		row.Say = "Ringback is still " + onOff(row.On) + " in " + row.Project + ". " + row.State
+	}
+}
+
+func onOff(on bool) string {
+	if on {
+		return "on"
+	}
+	return "off"
 }
 
 type portalStart struct {
@@ -97,56 +143,67 @@ func sessionsData() sessionsPage {
 	stateMu.Unlock()
 
 	registryMu.Lock()
+	sessionsMu.Lock()
+	for id, sw := range portalSwitching {
+		if now().Sub(sw.at) > switchTold {
+			delete(portalSwitching, id)
+		}
+	}
 	byMac := map[string]*macSessions{}
 	listening := map[string]bool{}
 	running := map[string]bool{}
+	add := func(m *macSessions, id string, row sessionRow) {
+		running[id] = true
+		row.Short, row.Say = prefix(id, 8), "Ringback is "+onOff(row.On)+" in "+row.Project+"."
+		if sw, switching := portalSwitching[id]; switching && sw.on == row.On {
+			delete(portalSwitching, id)
+		} else if switching {
+			sw.show(&row, m.Name)
+		}
+		m.Rows = append(m.Rows, row)
+	}
 	for l, sessions := range agents {
-		m := &macSessions{Name: l.name}
+		m := &macSessions{Name: l.name, ID: url.QueryEscape(l.name)}
 		byMac[l.name] = m
 		for _, s := range sessions {
 			id := s["session_id"]
-			listening[id], running[id] = true, true
-			row := sessionRow{Short: prefix(id, 8), Project: s["project"], Subject: s["subject"],
+			listening[id] = true
+			lastAbout[id] = orDefault(s["subject"], "No briefing yet")
+			row := sessionRow{Project: s["project"], Subject: lastAbout[id], On: true, State: "Ringback on",
 				Waiting: waiting[id], Question: questions[id]}
 			if since, ok := parseISO8601(s["since"]); ok {
-				row.Since = "Ringback on since " + clockTime(since)
+				row.State = "Ringback on since " + clockTime(since)
 			}
-			m.On = append(m.On, row)
+			add(m, id, row)
 		}
 		for _, s := range offSessions[l] {
-			running[s["session_id"]] = true
-			m.Off = append(m.Off, sessionRow{Short: prefix(s["session_id"], 8), Project: s["project"]})
+			id := s["session_id"]
+			add(m, id, sessionRow{Project: s["project"], Subject: lastAbout[id], State: "Ringback off"})
 		}
 	}
 	registryMu.Unlock()
 
-	sessionsMu.Lock()
-	idOf := func(m *macSessions, rows []sessionRow) {
-		for i := range rows {
-			for id, sw := range portalSwitching {
-				if prefix(id, 8) != rows[i].Short {
-					continue
-				}
-				switch {
-				case sw.on == listening[id] || now().Sub(sw.at) > switchPatience:
-					delete(portalSwitching, id)
-				case sw.on:
-					rows[i].Pending = "Turning ringback on…"
-				default:
-					rows[i].Pending = "Turning ringback off…"
-				}
-			}
+	for id := range lastAbout {
+		if !running[id] {
+			delete(lastAbout, id)
 		}
 	}
 	var page sessionsPage
 	for _, m := range byMac {
-		idOf(m, m.On)
-		idOf(m, m.Off)
-		for _, rows := range [][]sessionRow{m.On, m.Off} {
-			sort.SliceStable(rows, func(i, j int) bool { return strings.ToLower(rows[i].Project) < strings.ToLower(rows[j].Project) })
+		// Those with ringback on first. A page that's open keeps its rows where they are when
+		// they're switched (portal.js), so you see the one you pressed change.
+		sort.SliceStable(m.Rows, func(i, j int) bool {
+			a, b := m.Rows[i], m.Rows[j]
+			if a.On != b.On {
+				return a.On
+			}
+			return strings.ToLower(a.Project) < strings.ToLower(b.Project)
+		})
+		for _, row := range m.Rows {
+			page.Pending = page.Pending || row.Pending
 		}
 		page.Macs = append(page.Macs, *m)
-		page.Any = page.Any || len(m.On)+len(m.Off) > 0
+		page.Any = page.Any || len(m.Rows) > 0
 	}
 	for id, s := range portalStarting {
 		if listening[id] || now().Sub(s.at) > startingFor {
@@ -183,7 +240,8 @@ func fullSession(mac, short string) string {
 }
 
 // ringbackForm switches ringback on or off in a session the Mac lists, as the app's Turn On
-// and Turn Off do; then back to Sessions, where the row says so until the Mac has done it.
+// and Turn Off do; then back to Sessions, where the session's row says how it goes until the
+// Mac has done it, or why it won't.
 func ringbackForm(w http.ResponseWriter, r *http.Request, s *portalSession, base page) {
 	mac, value := r.PostFormValue("mac"), r.PostFormValue("ringback")
 	session := fullSession(mac, r.PostFormValue("session"))
@@ -193,15 +251,21 @@ func ringbackForm(w http.ResponseWriter, r *http.Request, s *portalSession, base
 		return
 	}
 	on := value == "on"
-	if why := askMac(mac, map[string]any{"type": "ringback", "session_id": session, "on": on}, 8*time.Second, nil); why != "" {
-		base.Title, base.Data = "Couldn't turn ringback "+value, why
-		render(w, http.StatusConflict, "message", base)
-		return
+	// Pending from now, not once the Mac answers, for a page that's loaded meanwhile.
+	sw := portalSwitch{on: on, at: now()}
+	keep := func() {
+		sessionsMu.Lock()
+		defer sessionsMu.Unlock()
+		portalSwitching[session] = sw
 	}
-	sessionsMu.Lock()
-	portalSwitching[session] = portalSwitch{on, now()}
-	sessionsMu.Unlock()
-	log("portal: " + s.name + " turned ringback " + value + " in session " + prefix(session, 8) + " on " + mac)
+	keep()
+	where := " in session " + prefix(session, 8) + " on " + mac
+	if sw.refused = askMac(mac, map[string]any{"type": "ringback", "session_id": session, "on": on}, 8*time.Second, nil); sw.refused != "" {
+		keep()
+		log("portal: " + s.name + " couldn't turn ringback " + value + where + ": " + sw.refused)
+	} else {
+		log("portal: " + s.name + " turned ringback " + value + where)
+	}
 	http.Redirect(w, r, "/portal/sessions", http.StatusSeeOther)
 }
 
@@ -341,7 +405,7 @@ func startForm(w http.ResponseWriter, r *http.Request, s *portalSession, base pa
 		}
 		sessionsMu.Unlock()
 		if session == "" {
-			base.Title, base.Data = "That session isn't startOffered any more", "Go back to Start a Session, which asks the computers again, and try again."
+			base.Title, base.Data = "That session isn't offered any more", "Go back to Start a Session, which asks the computers again, and try again."
 			render(w, http.StatusNotFound, "message", base)
 			return
 		}

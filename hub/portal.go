@@ -63,6 +63,7 @@ func parsePortalPages() map[string]*template.Template {
 type page struct {
 	Title, Page, CSRF, User, Updated, Error string
 	Refresh                                 int // seconds between refreshes; 0: none
+	Reload                                  int // seconds until it loads again without the script; 0: it doesn't
 	Hold                                    holdView
 	SetupNeeds                              string // what Setup has for you, for its tab's dot, or ""
 	Data                                    any
@@ -72,6 +73,10 @@ type page struct {
 }
 
 const refreshEvery = 5
+
+// pendingReload is how often, in seconds, Sessions loads again without the script while a
+// session is being switched. The script refreshes it every second then.
+const pendingReload = 2
 
 func portal(w http.ResponseWriter, r *http.Request) {
 	header := w.Header()
@@ -221,7 +226,11 @@ func portal(w http.ResponseWriter, r *http.Request) {
 		base.Title, base.Page, base.Refresh, base.Data = "Calls", "calls", refreshEvery, callsData()
 		render(w, http.StatusOK, "calls", base)
 	case "/portal/sessions":
-		base.Title, base.Page, base.Refresh, base.Data = "Sessions", "sessions", refreshEvery, sessionsData()
+		sessions := sessionsData()
+		base.Title, base.Page, base.Refresh, base.Data = "Sessions", "sessions", refreshEvery, sessions
+		if sessions.Pending {
+			base.Reload = pendingReload
+		}
 		render(w, http.StatusOK, "sessions", base)
 	case "/portal/start":
 		// Not refreshed: it asks every Mac, and you're choosing.
