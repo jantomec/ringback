@@ -73,7 +73,7 @@ token = "<span class="secret" data-secret="{{.AgentToken}}">••••••�
   {{- template "task-summary" (task "Phone" "m-phone" .Phone false)}}
   <div class="task-body">
     {{- if .Phone.Update}}
-    <p class="lead-in">Tap this in Safari on the iPhone. iOS asks you to confirm, and installs it once no call is on. Then open Ringback, so this hub sees the new build.</p>
+    <p class="lead-in">Tap this in Safari on the iPhone. iOS asks you to confirm, and installs it once Ringback is closed and no call is on: if its icon stays on Waiting…, swipe Ringback away in the app switcher. Then open it, so this hub sees the new build.</p>
     <p><a class="primary" href="{{.AppInstall}}">Update Ringback</a></p>
     <details class="steps">
     <summary>Setup steps</summary>

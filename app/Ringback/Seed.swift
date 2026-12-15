@@ -117,6 +117,13 @@ enum Seed {
                     id: "w3", project: "parser", subject: "Parser fix ready to push", voice: mac, heldUntil: nil,
                     session: Self.ids["parser"]!, reason: "no speech")
             ]
+        case "update", "updating":
+            // The hub has a newer build: the card, then as iOS downloads it.
+            state.connection = .connected(at: now)
+            state.status = HubStatus(
+                speechOK: true, waitingForSpeech: 0,
+                app: AppOnHub(version: "0.1", build: 999, note: "The app closes itself to install an update"))
+            if mode == "updating" { state.update = .downloading }
         case "paired":
             // Just paired from the portal's link: the sheet that says so.
             state.connection = .connected(at: now)

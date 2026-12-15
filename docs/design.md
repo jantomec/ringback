@@ -1328,11 +1328,20 @@ with a certificate, or a private certificate authority installed on each device 
   fetches the manifest and the build with no key or cookie, so each link carries a token that
   lasts 30 minutes; it needs the hub at HTTPS by a name iOS trusts (`url`). The portal's Setup
   has the same link, as Install Ringback under Phone, for Safari on the phone.
-- **The confirmation can't be skipped,** and the app doesn't relaunch by itself: iOS asks before
-  installing what a link offers, and an app may not quit itself. A report from iOS 26 has the
-  app staying open after Install until it's swiped away, so the card then says to swipe it
-  away, rather than promise it closes. On iOS 27, an install started during a ringback call
-  waited for the call to end, then went ahead.
+- **The confirmation can't be skipped,** and iOS doesn't open the app again after installing.
+- **The app closes itself to be updated.** Since iOS 26 an install waits while the app is open
+  ("Waiting…" on its icon, until it's force-quit, as a developer reported to Apple; here on iOS
+  27 too, on the first update from the card, and during a call until the call ended). iOS
+  doesn't tell the app what you chose, but it fetches the build only once you tap Install, so
+  the hub follows each link's install (`/app/progress`: asked, the manifest read, downloading,
+  downloaded) and the card says the same: "Tap Install when iOS asks", then "Downloading", then
+  the app goes to the Home Screen and quits, once no call is on. Cancelled, the card offers
+  Update again 5 s after you're back in the app. 12 s after it closes, the hub sends a
+  notification to open it again, unless the app has already said it runs the new build; not a
+  local one, as developers disagree on whether those arrive after an update before the app is
+  opened. Quitting itself is against Apple's guidelines (QA1561), and going to the Home Screen
+  first uses a call that isn't public: both would matter in the App Store, where this build
+  doesn't go. With a hub from before it followed installs, the card says to swipe the app away.
 - Researched before building (Apple's guidelines on alerts, Google Play's flexible updates,
   Signal's update banner, App Center, Siren and Sparkle): a card in place, not an alert on
   opening; hidden for a day at most; a row in Settings that stays; nothing during a call.
@@ -1598,8 +1607,12 @@ how things look):
   phone (2026-12-15, iOS 27, over the hub's HTTPS address): build 216 installed from Setup's
   Install Ringback in Safari, a development build, in place of one from Xcode. iOS asked to
   confirm, and with a ringback call going on in the app it held the install until the call
-  ended, then installed it. Not yet: the build the app shows afterwards, which wasn't read
-  back, and the app's own Update card and Settings row, which need a later build on the hub;
+  ended, then installed it. The app's own Update card, from build 216 to 221 the same day: it
+  worked, but iOS waited until the app was closed by hand, and the card offered Update Again
+  meanwhile. Not yet: the app closing itself to be updated and the notification to open it
+  again, built after that, which need a hub that follows installs and a later build (the hub's
+  tests check what it says at each step; the app's part only builds, as there was no working
+  simulator), and the Settings row;
 - Setup's updates and its tab's dot (2026-12-15): the hub's tests (a build said at each
   check-in, an older one marked until the phone says the hub's, the dot on every page, older
   releases told from commits), and the pages in WebKit at a phone's and a desktop's width, light

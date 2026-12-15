@@ -10,15 +10,18 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"encoding/xml"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -50,10 +53,25 @@ const (
 
 func appDir() string { return filepath.Join(stateDir, "app") }
 
+// install is one link given to install the build, named by its token, and how far iOS is with
+// it, which the app can't see for itself: iOS fetches the build once you tap Install, and then
+// waits for the app to close (/app/progress).
+type install struct {
+	until time.Time
+	phone string // the push token of the phone whose app asked; "" for Setup's link
+	build int
+	state string // asked, read (the manifest), downloading or downloaded
+}
+
 var (
-	appMu         sync.Mutex
-	installTokens = map[string]time.Time{}
+	appMu    sync.Mutex
+	installs = map[string]*install{}
 )
+
+// reopenAfter is how long after the app closes to install its update the phone is told it can
+// be opened: on the first update from the app, iOS had installed it and it was opened again
+// 18 s after the download began, with the closing by hand in between (2026-12-15).
+const reopenAfter = 12 * time.Second
 
 // latestApp is the build kept, if there is one.
 func latestApp() (appBuild, bool) {
@@ -87,42 +105,115 @@ func installable() string {
 	return ""
 }
 
-// installLink is a link that has iOS install the build kept, good for installFor.
-func installLink() string {
+// installLink is a link that has iOS install the build kept, good for installFor, with its
+// token; for the phone whose app asks, or "" for Setup.
+func installLink(phone string, build int) (link, t string) {
 	token := make([]byte, 32)
 	_, _ = rand.Read(token)
-	t := hex.EncodeToString(token)
+	t = hex.EncodeToString(token)
 	appMu.Lock()
-	for k, until := range installTokens {
-		if now().After(until) {
-			delete(installTokens, k)
+	for k, i := range installs {
+		if now().After(i.until) {
+			delete(installs, k)
 		}
 	}
-	installTokens[t] = now().Add(installFor)
+	installs[t] = &install{until: now().Add(installFor), phone: phone, build: build, state: "asked"}
 	appMu.Unlock()
 	manifest := hubURL() + "/app/manifest.plist?t=" + t
-	return "itms-services://?action=download-manifest&url=" + url.QueryEscape(manifest)
+	return "itms-services://?action=download-manifest&url=" + url.QueryEscape(manifest), t
 }
 
 func installTokenValid(t string) bool {
 	appMu.Lock()
 	defer appMu.Unlock()
-	until, ok := installTokens[t]
-	return ok && t != "" && now().Before(until)
+	i, ok := installs[t]
+	return ok && now().Before(i.until)
 }
 
-// appInstall: the app's Update. Answers {"url": "itms-services://…"}, or why it can't.
+// installReached notes how far iOS is with an install; it never goes back, as iOS can fetch
+// the build twice.
+func installReached(t, state string) {
+	order := []string{"asked", "read", "downloading", "downloaded"}
+	appMu.Lock()
+	defer appMu.Unlock()
+	if i, ok := installs[t]; ok && slices.Index(order, state) > slices.Index(order, i.state) {
+		i.state = state
+	}
+}
+
+// appInstall: the app's Update. Answers {"url": "itms-services://…", "install": "…"}, the
+// install's name for /app/progress, or why it can't.
 func appInstall(body map[string]any) (map[string]any, error) {
-	if _, _, err := pairedPhone(body); err != nil {
+	phone, _, err := pairedPhone(body)
+	if err != nil {
 		return nil, err
 	}
-	if _, ok := latestApp(); !ok {
+	b, ok := latestApp()
+	if !ok {
 		return map[string]any{"ok": false, "error": "no build of the app on the hub"}, nil
 	}
 	if why := installable(); why != "" {
 		return map[string]any{"ok": false, "error": why}, nil
 	}
-	return map[string]any{"ok": true, "url": installLink()}, nil
+	link, t := installLink(phone, b.Build)
+	return map[string]any{"ok": true, "url": link, "install": t}, nil
+}
+
+// appProgress tells the app how far iOS is with its update ({"state"}), so its card says so and
+// it closes once the build is downloaded, which iOS waits for. With "closing", the app is
+// about to: the phone gets a notification to open it again, since iOS doesn't. The caller
+// holds stateMu.
+func appProgress(body map[string]any) (map[string]any, error) {
+	phone, _, err := pairedPhone(body)
+	if err != nil {
+		return nil, err
+	}
+	appMu.Lock()
+	i, known := installs[str(body, "install")]
+	var at install
+	if known {
+		at = *i
+	}
+	appMu.Unlock()
+	if !known || at.phone != phone || now().After(at.until) {
+		return map[string]any{"ok": false, "error": "no such install"}, nil
+	}
+	if closing, _ := body["closing"].(bool); closing {
+		log("app build " + strconv.Itoa(at.build) + ": the app closes, for iOS to install it")
+		time.AfterFunc(reopenAfter, func() { tellReopen(phone, at.build) })
+	}
+	return map[string]any{"ok": true, "state": at.state}, nil
+}
+
+// reopenDue is the phone to tell that its app can be opened again: not if it's open already,
+// as it then said it runs the build.
+func reopenDue(phone string, build int) (map[string]string, bool) {
+	stateMu.Lock()
+	defer stateMu.Unlock()
+	device, known := pairedDevices()[phone]
+	if !known || device["notification_token"] == "" {
+		return nil, false
+	}
+	runs, _ := strconv.Atoi(device["app_build"])
+	return device, runs < build
+}
+
+func tellReopen(phone string, build int) {
+	device, due := reopenDue(phone, build)
+	if !due {
+		return
+	}
+	payload := map[string]any{"aps": map[string]any{
+		"alert": map[string]string{"title": "Open Ringback again",
+			"body": "It closed to install build " + strconv.Itoa(build) + "."},
+		"interruption-level": "active",
+	}}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	token := device["notification_token"]
+	status, reason, err := push(ctx, loadConfig(), token, orDefault(device["environment"], "sandbox"), alert, now().Add(10*time.Minute), payload)
+	recordPush(token, status, reason, err)
+	log("app build " + strconv.Itoa(build) + ": to open it again → " + orDefault(device["device"], "a phone") + ": " + outcome(status, reason, err))
 }
 
 // appManifest: what iOS reads first, naming the build and where to fetch it.
@@ -173,13 +264,15 @@ func appManifest(w http.ResponseWriter, r *http.Request) {
 </dict>
 </plist>
 `)
+	installReached(t, "read")
 	log("app build " + strconv.Itoa(b.Build) + ": the phone reads its manifest")
 }
 
 // appPackage: the build itself, which iOS fetches after the manifest.
 func appPackage(w http.ResponseWriter, r *http.Request) {
+	t := r.URL.Query().Get("t")
 	b, ok := latestApp()
-	if !installTokenValid(r.URL.Query().Get("t")) || !ok {
+	if !installTokenValid(t) || !ok {
 		http.Error(w, "not found", http.StatusForbidden)
 		return
 	}
@@ -199,7 +292,36 @@ func appPackage(w http.ResponseWriter, r *http.Request) {
 	if r.Header.Get("Range") == "" {
 		log("app build " + strconv.Itoa(b.Build) + ": the phone fetches it")
 	}
-	http.ServeContent(w, r, appPackageName, info.ModTime(), f)
+	if r.Method != http.MethodGet {
+		http.ServeContent(w, r, appPackageName, info.ModTime(), f)
+		return
+	}
+	installReached(t, "downloading")
+	sent := &countingWriter{ResponseWriter: w}
+	http.ServeContent(sent, r, appPackageName, info.ModTime(), f)
+	// All of it, or in ranges, the one with its end.
+	from, to, size := int64(0), info.Size()-1, info.Size()
+	if given := w.Header().Get("Content-Range"); given != "" {
+		if n, err := fmt.Sscanf(given, "bytes %d-%d/%d", &from, &to, &size); n != 3 || err != nil {
+			return
+		}
+	}
+	if to == info.Size()-1 && sent.n == to-from+1 {
+		installReached(t, "downloaded")
+		log("app build " + strconv.Itoa(b.Build) + ": the phone has it")
+	}
+}
+
+// countingWriter counts what was written of a response's body.
+type countingWriter struct {
+	http.ResponseWriter
+	n int64
+}
+
+func (c *countingWriter) Write(p []byte) (int, error) {
+	n, err := c.ResponseWriter.Write(p)
+	c.n += int64(n)
+	return n, err
 }
 
 // appBuildRoute: GET is the build kept, for publish.sh to say what changed since; POST, with

@@ -191,10 +191,8 @@ final class AppState {
     var showsSettings = false
     /// Why a pairing link didn't pair, for an alert.
     var pairingProblem: String?
-    /// Update is asking the hub for the install link; then the build whose install iOS was
-    /// asked for, and why it couldn't be, if it couldn't (AppUpdate.swift).
-    var updating = false
-    var updateStarted: Int?
+    /// How far an update of the app is, and why it didn't go on, if it didn't (AppUpdate.swift).
+    var update: AppUpdate.Step = .none
     var updateProblem: String?
     var activeCall: ActiveCall? {
         // A new call shows its call screen.

@@ -133,14 +133,25 @@ enum Switchboard {
     }
 
     /// A link that has iOS install the build of the app the hub keeps (AppUpdate.swift): good for
-    /// 30 minutes. Throws UpdateRefused with the hub's reason if it can't give one.
-    static func installLink(token: String) async throws -> URL {
+    /// 30 minutes, and the install's name for `progress`, from a hub that follows it. Throws
+    /// UpdateRefused with the hub's reason if it can't give one.
+    static func installLink(token: String) async throws -> (link: URL, install: String?) {
         let data = try await post("app/install", ["token": token, "key": Shared.key ?? ""], timeout: 10)
         guard let answer = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw URLError(.cannotParseResponse)
         }
-        if let link = (answer["url"] as? String).flatMap(URL.init(string:)) { return link }
+        if let link = (answer["url"] as? String).flatMap(URL.init(string:)) { return (link, answer["install"] as? String) }
         throw UpdateRefused(reason: answer["error"] as? String ?? "your hub gave no install link")
+    }
+
+    /// How far iOS is with an install: "asked", "read" (what it's about, to ask you),
+    /// "downloading" or "downloaded". `closing` tells the hub the app is about to close for it,
+    /// so it sends a notification to open it again.
+    static func progress(token: String, install: String, closing: Bool = false) async throws -> String? {
+        var body: [String: Any] = ["token": token, "key": Shared.key ?? "", "install": install]
+        if closing { body["closing"] = true }
+        let data = try await post("app/progress", body, timeout: 5)
+        return (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["state"] as? String
     }
 
     /// The models for conversation and your choice, kept by the hub. With `set` it changes the

@@ -1,3 +1,4 @@
+import CallKit
 import SwiftUI
 import UIKit
 
@@ -6,10 +7,11 @@ import UIKit
 // waiting calls. One newer than this is offered by a card above Recents' calls and Sessions'
 // cards, below any problem, and by a row in Settings that stays. Update asks the hub for a link
 // that has iOS install it: iOS asks to confirm, then installs it in place of this one, keeping
-// its settings and pairing. Researched before building (Apple's guidelines on alerts, Google
+// its settings and pairing. iOS doesn't install while the app is open (seen on iOS 27, and
+// reported on iOS 26: "Waiting…" until it's force-quit), so the app closes itself once the hub
+// says iOS has the build, and the hub sends a notification to open it again. Researched before building (Apple's guidelines on alerts, Google
 // Play's flexible updates, Signal's update banner, Sparkle): not an alert, nothing while a call
-// is on, hidden for a day with Not Now, and not promising the app closes, as iOS 26 was seen
-// leaving it open.
+// is on, hidden for a day with Not Now.
 
 /// The build of the app the hub keeps, as it says with the waiting calls.
 struct AppOnHub: Equatable {
@@ -36,22 +38,116 @@ enum AppUpdate {
         return app
     }
 
-    /// Asks the hub for the install link and opens it: iOS asks to confirm.
+    /// How far an update is. iOS tells the app nothing after Install, and doesn't install while
+    /// it's open, so the hub says when iOS fetched the build: that's after you tapped Install.
+    enum Step: Equatable {
+        case none
+        /// Getting the link from the hub.
+        case linking
+        /// iOS is asking you to confirm.
+        case asking
+        /// You tapped Install: iOS is downloading the build.
+        case downloading
+        /// iOS has the build, and waits for the app to close.
+        case closing
+        /// A hub from before it said: close the app yourself.
+        case byHand
+
+        var isUnderWay: Bool { self != .none && self != .byHand }
+    }
+
+    /// Asks the hub for the install link and opens it: iOS asks to confirm. Then follows the
+    /// install, and closes the app once iOS has the build.
     @MainActor
     static func start(_ app: AppOnHub, state: AppState) async {
-        guard let token = state.token else { return }
+        guard let token = state.token, !state.update.isUnderWay else { return }
         state.updateProblem = nil
-        state.updating = true
-        defer { state.updating = false }
+        state.update = .linking
         do {
-            let link = try await Switchboard.installLink(token: token)
-            if await UIApplication.shared.open(link) {
-                state.updateStarted = app.build
-            } else {
+            let (link, install) = try await Switchboard.installLink(token: token)
+            guard await UIApplication.shared.open(link) else {
+                state.update = .none
                 state.updateProblem = String(localized: "iOS didn't open the install link.")
+                return
             }
+            guard let install else {
+                state.update = .byHand
+                return
+            }
+            state.update = .asking
+            following?.cancel()
+            following = Task { await follow(install, token: token, state: state) }
         } catch {
+            state.update = .none
             state.updateProblem = error.localizedDescription
+        }
+    }
+
+    @MainActor private static var following: Task<Void, Never>?
+
+    /// How long the app is in front, iOS's question gone, before Update is offered again: you
+    /// tapped Cancel. Were you to tap Install later after all, it's still followed.
+    private static let cancelledAfter: TimeInterval = 5
+    private static let downloadsWithin: TimeInterval = 180
+
+    @MainActor
+    private static func follow(_ install: String, token: String, state: AppState) async {
+        let started = Date.now
+        var inFront: Date?
+        var downloading: Date?
+        while !Task.isCancelled, Date.now.timeIntervalSince(started) < 10 * 60 {
+            switch try? await Switchboard.progress(token: token, install: install) {
+            case "downloaded":
+                await close(install, token: token, state: state)
+                return
+            case "downloading":
+                state.update = .downloading
+                downloading = downloading ?? .now
+                if let since = downloading, Date.now.timeIntervalSince(since) > downloadsWithin {
+                    state.update = .none
+                    state.updateProblem = String(localized: "iOS didn't finish downloading the update.")
+                    return
+                }
+            default:
+                // iOS's question takes the app out of front; back there with nothing fetched,
+                // you cancelled.
+                if UIApplication.shared.applicationState == .active {
+                    inFront = inFront ?? .now
+                    if let since = inFront, Date.now.timeIntervalSince(since) > cancelledAfter { state.update = .none }
+                } else {
+                    inFront = nil
+                }
+            }
+            try? await Task.sleep(for: .seconds(state.update == .none ? 2 : 0.5))
+        }
+        if state.update.isUnderWay { state.update = .none }
+    }
+
+    /// Closes the app, which iOS waits for before it installs: not during a call, yours or
+    /// another app's. The hub then sends a notification to open it again, as iOS doesn't.
+    @MainActor
+    private static func close(_ install: String, token: String, state: AppState) async {
+        state.update = .closing
+        let calls = CXCallObserver()
+        while state.activeCall != nil || calls.calls.contains(where: { !$0.hasEnded }) {
+            try? await Task.sleep(for: .seconds(1))
+        }
+        _ = try? await Switchboard.progress(token: token, install: install, closing: true)
+        try? await Task.sleep(for: .seconds(1.5))  // to read the card
+        // To the Home Screen first, as if you went there, so it doesn't look like a crash.
+        UIApplication.shared.perform(#selector(NSXPCConnection.suspend))
+        try? await Task.sleep(for: .milliseconds(600))
+        exit(0)
+    }
+
+    /// What the card and Settings say while it's under way.
+    static func words(_ step: Step, build: Int) -> String {
+        switch step {
+        case .none, .linking: String(localized: "Asking your hub…")
+        case .asking: String(localized: "Tap Install when iOS asks.")
+        case .downloading: String(localized: "Downloading build \(build). Ringback closes by itself to install it.")
+        case .closing: String(localized: "Closing to install build \(build). A notification says when to open it again.")
+        case .byHand: String(localized: "Tap Install when iOS asks. If Ringback stays open afterwards, swipe it away in the app switcher to finish installing.")
         }
     }
 
@@ -87,25 +183,25 @@ struct UpdateCard: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: "arrow.down.app.fill").font(.title2).foregroundStyle(.tint).frame(width: 32)
             VStack(alignment: .leading, spacing: 6) {
-                Text("Update Available").font(.headline)
+                Text(state.update.isUnderWay ? "Updating Ringback" : "Update Available").font(.headline)
                 Text(message(app)).font(.subheadline).foregroundStyle(.secondary)
                 if let problem = state.updateProblem {
                     Text(problem).font(.footnote).foregroundStyle(.orange)
                 }
                 HStack(spacing: 10) {
-                    if state.updating {
+                    if state.update.isUnderWay {
                         ProgressView()
                     } else {
-                        Button(state.updateStarted == app.build ? "Update Again" : "Update") {
+                        Button(state.update == .byHand ? "Update Again" : "Update") {
                             Task { await AppUpdate.start(app, state: state) }
                         }
                         .buttonStyle(.borderedProminent)
+                        Button("Not Now") {
+                            hiddenBuild = app.build
+                            hiddenUntil = Date.now.addingTimeInterval(AppUpdate.hiddenFor).timeIntervalSince1970
+                        }
+                        .buttonStyle(.bordered)
                     }
-                    Button("Not Now") {
-                        hiddenBuild = app.build
-                        hiddenUntil = Date.now.addingTimeInterval(AppUpdate.hiddenFor).timeIntervalSince1970
-                    }
-                    .buttonStyle(.bordered)
                 }
                 .controlSize(.small)
             }
@@ -119,9 +215,7 @@ struct UpdateCard: View {
     }
 
     private func message(_ app: AppOnHub) -> String {
-        if state.updateStarted == app.build {
-            return String(localized: "Tap Install when iOS asks. If Ringback stays open afterwards, swipe it away in the app switcher to finish installing.")
-        }
+        if state.update != .none { return AppUpdate.words(state.update, build: app.build) }
         var text = String(localized: "Build \(app.build) is ready to install from your hub.")
         if let first = app.note?.split(separator: "\n").first {
             text += " " + String(localized: "New: \(String(first)).")
@@ -140,10 +234,10 @@ struct UpdateSection: View {
         Section {
             LabeledContent("Version", value: "\(AppUpdate.installedVersion) (build \(AppUpdate.installedBuild))")
             if let app {
-                if state.updating {
+                if state.update.isUnderWay {
                     HStack(spacing: 10) {
                         ProgressView()
-                        Text("Asking your hub…").foregroundStyle(.secondary)
+                        Text(AppUpdate.words(state.update, build: app.build)).foregroundStyle(.secondary)
                     }
                 } else {
                     Button("Update to Build \(app.build)") { Task { await AppUpdate.start(app, state: state) } }
@@ -169,6 +263,6 @@ struct UpdateSection: View {
         if let note = app.note, !note.isEmpty {
             text += String(localized: "New in build \(app.build):") + "\n" + note.split(separator: "\n").map { "• " + $0 }.joined(separator: "\n") + "\n\n"
         }
-        return text + String(localized: "iOS asks you to confirm, then installs it in place of this one, keeping your settings.")
+        return text + String(localized: "iOS asks you to confirm. Then Ringback closes, and iOS installs the new build in its place, keeping your settings.")
     }
 }

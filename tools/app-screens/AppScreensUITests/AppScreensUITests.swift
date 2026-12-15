@@ -180,6 +180,16 @@ final class AppScreensUITests: XCTestCase {
         shot("speech-banner-all")
         speech.terminate()
 
+        let update = launch("update")
+        note("update card", update.staticTexts["Update Available"].waitForExistence(timeout: 10) && update.buttons["Update"].exists)
+        shot("update")
+        update.terminate()
+        let updating = launch("updating")
+        note("updating, with no Update button", updating.staticTexts["Updating Ringback"].waitForExistence(timeout: 10)
+            && !updating.buttons["Update"].exists && !updating.buttons["Not Now"].exists)
+        shot("updating")
+        updating.terminate()
+
         let setup = launch("setup")
         let open = setup.buttons["Open Settings"]
         note("set-up banner", open.waitForExistence(timeout: 10))

@@ -7,7 +7,8 @@ it's SwiftUI's drawing, not ringing, push or audio.
 
 The project is the app's own sources (`app/Ringback`, `app/Shared`), built for a
 simulator without signing, and a UI test. The app shows the samples only in a debug build,
-when launched with `-RingbackSeed calls`, `problem`, `paired`, `speech` or `setup`
+when launched with `-RingbackSeed calls`, `problem`, `paired`, `speech`, `update`,
+`updating` or `setup`
 (`app/Ringback/Seed.swift`); then it doesn't reach a hub and asks for no permissions. The
 test saves, for each appearance:
 - `recents`: waiting calls (one with a question, one without, and one you declined) under Waiting, and under
@@ -35,6 +36,8 @@ test saves, for each appearance:
   switch taking calls until 19:00; `sessions-banner`, Sessions then, with the same banner;
 - `speech-banner`: no speech computer linked, a call waiting for it, and the microphone off:
   the speech banner with "1 More Problem", then `speech-banner-all` with both;
+- `update`: the card when the hub has a newer build of the app, and `updating`, the card while
+  iOS downloads it;
 - `paired`: the sheet a phone shows once it has paired from the hub's portal;
 - `setup`: a phone that isn't set up, then `setup-settings`, the app's settings from the
   banner's Open Settings, and `setup-hub`, its Hub page, where you enter the address.

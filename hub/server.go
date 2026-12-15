@@ -35,7 +35,7 @@ func serve(listen string) {
 	endpoints := map[string]endpoint{
 		"/pair": pair, "/pair-link": pairPart, "/register": register, "/events": event, "/check": checkIn, "/waiting": waiting,
 		"/contacts": contacts, "/hold": holdSwitch, "/shown": shownList, "/model": modelSetting,
-		"/app/install": appInstall,
+		"/app/install": appInstall, "/app/progress": appProgress,
 	}
 	listener, err := net.Listen("tcp4", listen)
 	if err != nil {

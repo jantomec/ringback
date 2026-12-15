@@ -177,3 +177,97 @@ func TestAppBuildAndInstall(t *testing.T) {
 		t.Errorf("after 30 minutes: %d", w.Code)
 	}
 }
+
+// How far iOS is with an install, which the app closes on: the link given, the manifest read,
+// the build downloading once Install is tapped, and all of it fetched. Only for the phone that
+// asked.
+func TestAppProgress(t *testing.T) {
+	os.Remove(devicesPath)
+	os.RemoveAll(appDir())
+	defer os.Remove(devicesPath)
+	defer os.Remove(pairingPath)
+	defer os.RemoveAll(appDir())
+	old, _ := os.ReadFile(configPath)
+	defer os.WriteFile(configPath, old, 0o600)
+	os.WriteFile(configPath, []byte(strings.Replace(string(old), "listen", "url = \"https://ringback.example.dev\"\nlisten", 1)), 0o600)
+	phone := map[string]any{"token": "progress-token"}
+	var err error
+	if phone["key"], err = pairWith(t, makeCode(t), "progress-token"); err != nil {
+		t.Fatal(err)
+	}
+	ipa := append([]byte("PK\x03\x04"), bytes.Repeat([]byte("app bytes "), 1000)...)
+	if status, answer := postAppBuild(t, "agent-secret-5678", map[string]any{"version": "0.1", "build": 230, "bundle_id": "b"}, ipa); status != http.StatusOK {
+		t.Fatalf("the upload: %d %v", status, answer)
+	}
+	given, err := appInstall(phone)
+	if err != nil || str(given, "install") == "" {
+		t.Fatalf("the install: %v %v", given, err)
+	}
+	id := str(given, "install")
+	state := func() string {
+		t.Helper()
+		answer, err := appProgress(map[string]any{"token": phone["token"], "key": phone["key"], "install": id})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return str(answer, "state")
+	}
+	fetch := func(method, span string) int {
+		r := httptest.NewRequest(method, "/app/Ringback.ipa?t="+id, nil)
+		if span != "" {
+			r.Header.Set("Range", span)
+		}
+		w := httptest.NewRecorder()
+		appPackage(w, r)
+		return w.Code
+	}
+	if s := state(); s != "asked" {
+		t.Errorf("a new link: %q", s)
+	}
+	appManifest(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/app/manifest.plist?t="+id, nil))
+	if s := state(); s != "read" {
+		t.Errorf("the manifest read: %q", s)
+	}
+	if fetch(http.MethodHead, ""); state() != "read" {
+		t.Errorf("a HEAD counted as a download: %q", state())
+	}
+	if code := fetch(http.MethodGet, "bytes=0-99"); code != http.StatusPartialContent || state() != "downloading" {
+		t.Errorf("its start fetched: %d %q", code, state())
+	}
+	if code := fetch(http.MethodGet, "bytes=100-"); code != http.StatusPartialContent || state() != "downloaded" {
+		t.Errorf("the rest fetched: %d %q", code, state())
+	}
+	appManifest(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/app/manifest.plist?t="+id, nil))
+	if s := state(); s != "downloaded" {
+		t.Errorf("the manifest read again: %q", s)
+	}
+	// In one go.
+	given, _ = appInstall(phone)
+	if id = str(given, "install"); fetch(http.MethodGet, "") != http.StatusOK || state() != "downloaded" {
+		t.Errorf("fetched whole: %q", state())
+	}
+
+	if answer, err := appProgress(map[string]any{"token": phone["token"], "key": "wrong", "install": id}); err == nil {
+		t.Errorf("with a wrong key: %v", answer)
+	}
+	_, setups := installLink("", 230)
+	for what, other := range map[string]string{"an unknown install": "x", "Setup's link": setups} {
+		if answer, err := appProgress(map[string]any{"token": phone["token"], "key": phone["key"], "install": other}); err != nil || answer["ok"] != false {
+			t.Errorf("%s: %v %v", what, answer, err)
+		}
+	}
+
+	// Told to open it again unless it says it runs the build by then, as it does on opening.
+	devices := loadDevices()
+	devices["progress-token"]["notification_token"], devices["progress-token"]["app_build"] = "n", "229"
+	saveDevices(devices)
+	if _, due := reopenDue("progress-token", 230); !due {
+		t.Error("the app closed and not opened since: no notification due")
+	}
+	if err := keepAppRuns("progress-token", map[string]any{"app_build": float64(230), "app_version": "0.1"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, due := reopenDue("progress-token", 230); due {
+		t.Error("opened already, yet a notification is due")
+	}
+}

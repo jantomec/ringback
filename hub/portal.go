@@ -782,7 +782,8 @@ func setupData(a *portalAccount) setupView {
 			v.AppAbout += ", from " + at.Local().Format("2 Jan at 15:04")
 		}
 		if v.AppWhy = installable(); v.AppWhy == "" {
-			v.AppInstall = template.URL(installLink())
+			link, _ := installLink("", b.Build)
+			v.AppInstall = template.URL(link)
 		}
 	}
 	if a != nil {
