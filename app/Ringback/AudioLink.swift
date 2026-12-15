@@ -345,7 +345,10 @@ final class AudioLink: NSObject, RTCPeerConnectionDelegate, RTCDataChannelDelega
     /// What the call's audio did, from WebRTC's stats, as fields for the hub (see "Weak signal"
     /// in docs/design.md): each way, the bytes of Opus and of RTP headers and
     /// the packets, the packets lost and the jitter as the receiving end saw them, how much of
-    /// the voice the phone made up for lost or late packets, and the round trip.
+    /// the voice the phone made up for lost or late packets, and the round trip. A share of the
+    /// made-up sound is the silence between replies, when the hub sends nothing, so the sound
+    /// that wasn't silent is given by itself, with the packets that came too late to play and
+    /// how much the phone stretched the voice to wait for more.
     private static func stats(_ report: RTCStatisticsReport) -> [String: String] {
         let all = Array(report.statistics.values)
         func audio(_ type: String) -> [String: NSObject] {
@@ -370,7 +373,12 @@ final class AudioLink: NSObject, RTCPeerConnectionDelegate, RTCDataChannelDelega
             let total = received["totalSamplesReceived"] as? NSNumber, total.doubleValue > 0
         {
             fields["concealed_pct"] = String(format: "%.1f", 100 * concealed.doubleValue / total.doubleValue)
+            let silent = (received["silentConcealedSamples"] as? NSNumber)?.doubleValue ?? 0
+            fields["made_up_ms"] = String(format: "%.0f", (concealed.doubleValue - silent) / 48)
         }
+        add("made_up_times", received["concealmentEvents"])
+        add("stretched_ms", received["insertedSamplesForDeceleration"], scale: 1 / 48.0)
+        add("received_too_late", received["packetsDiscarded"])
         // The hub's reports give the round trip; failing that, the connection's own checks.
         add("rtt_ms", far["roundTripTime"], scale: 1000)
         if fields["rtt_ms"] == nil {

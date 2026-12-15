@@ -76,7 +76,8 @@ func (c *Call) length(p *piece) float64 {
 
 type outFrame struct {
 	piece int
-	pcm   []int16 // 480 samples: 20 ms at 24 kHz
+	pcm   []int16   // 480 samples: 20 ms at 24 kHz
+	at    time.Time // when it was sent
 }
 
 type Call struct {
@@ -99,7 +100,12 @@ type Call struct {
 	mu              sync.Mutex
 	answeredAt      time.Time
 	connectedAt     time.Time
-	lastHeard       time.Time // when your audio last came (for how long you talked)
+	lastHeard       time.Time // when your audio last came (for how long you talked, and a dropout)
+	lostAt          time.Time // a dropout holds the voice: when your audio last came before it (dropout.go)
+	heldAt, backAt  time.Time // when the voice was held, and when your audio came again
+	gaveUp          time.Time // the lastHeard of a dropout that was too long to wait for
+	lostBack        float64   // seconds of the voice that will be said again
+	dryAt           time.Time // when the voice ran dry partway through a piece
 	ended, replaced bool
 	voiceStarted    bool
 	replying        bool // a reply is being spoken or written
@@ -332,7 +338,7 @@ func (c *Call) hear(remote *webrtc.TrackRemote) {
 		c.mu.Lock()
 		answered, ended := !c.answeredAt.IsZero(), c.ended
 		if answered {
-			c.lastHeard = now()
+			c.heardYou(now())
 		}
 		c.mu.Unlock()
 		if ended {
@@ -369,10 +375,21 @@ func (c *Call) play() {
 			continue
 		}
 		live := !c.answeredAt.IsZero() && !c.connectedAt.IsZero()
-		if !live || len(c.queue) == 0 {
+		if live && c.lost(now()) {
+			c.mu.Unlock()
+			continue
+		}
+		if !live || len(c.queue) == 0 || !c.playing && !c.ready() {
 			var final map[string]any
 			if c.playing && len(c.queue) == 0 {
+				if c.gap(now()) > gapMax {
+					c.mu.Unlock()
+					continue // its end may be lost: that shows in a moment, or your side comes again
+				}
 				c.playing = false
+				if p := c.speakingPiece(); p != nil && !p.done {
+					c.dryAt = now()
+				}
 				// All of it has played, its last frame within the tick: you've heard it to the end.
 				if heard := c.heardSoFar(now().Add(20 * time.Millisecond)); heard != c.heardSent {
 					c.heardSent = heard
@@ -388,10 +405,14 @@ func (c *Call) play() {
 			c.mu.Unlock()
 			continue
 		}
-		f := c.queue[0]
+		f, t := c.queue[0], now()
+		f.at = t
 		c.queue = c.queue[1:]
 		c.played = append(c.played, f)
-		t := now()
+		if !c.dryAt.IsZero() {
+			c.say(fmt.Sprintf("the voice ran dry for %.2f s", t.Sub(c.dryAt).Seconds()))
+			c.dryAt = time.Time{}
+		}
 		if p := c.piece(f.piece); p != nil && p.start.IsZero() {
 			p.start = t
 		}
@@ -539,7 +560,7 @@ func (c *Call) write(n int, text string) {
 			c.say(fmt.Sprintf("reply %d answers you, so the rest of reply %d is dropped", n, c.replyNo))
 		}
 		c.replying, c.replyNo, c.text, c.handed, c.replyEnded, c.due = true, n, "", 0, false, false
-		c.pieces, c.heardSent, c.played, c.pause = nil, "", nil, 0
+		c.pieces, c.heardSent, c.played, c.pause, c.dryAt = nil, "", nil, 0, time.Time{}
 		c.generation++
 	}
 	c.text += text
@@ -669,7 +690,7 @@ func (c *Call) audio(pieceID int, samples []int16) {
 	p.samples += len(samples)
 	p.partial = append(p.partial, samples...)
 	for len(p.partial) >= speakingRate/50 {
-		c.queue = append(c.queue, outFrame{p.id, p.partial[:speakingRate/50]})
+		c.queue = append(c.queue, outFrame{piece: p.id, pcm: p.partial[:speakingRate/50]})
 		p.partial = p.partial[speakingRate/50:]
 	}
 }
@@ -684,7 +705,7 @@ func (c *Call) spoken(pieceID int, secs, took float64) {
 	if len(p.partial) > 0 {
 		frame := make([]int16, speakingRate/50)
 		copy(frame, p.partial)
-		c.queue = append(c.queue, outFrame{p.id, frame})
+		c.queue = append(c.queue, outFrame{piece: p.id, pcm: frame})
 		p.partial = nil
 	}
 	p.done = true
@@ -712,14 +733,16 @@ func (c *Call) speechStarted() {
 		}
 		return
 	}
-	end, known := c.expectedEnd(now())
-	unfinished := c.replying && (!c.replyEnded || strings.TrimSpace(c.text) != "" || len(c.queue) > 0 || !known || now().Before(end))
+	t := c.voiceNow()
+	end, known := c.expectedEnd(t)
+	unfinished := c.replying && (!c.replyEnded || strings.TrimSpace(c.text) != "" || len(c.queue) > 0 || !known || t.Before(end))
 	heard := ""
 	switch {
 	case unfinished:
-		heard = c.heardSoFar(now())
+		heard = c.heardSoFar(t)
 		if heard != "" && !c.phone {
-			c.paused, c.pausedAt, c.playing, c.cutThisTurn, c.heardSent = true, now(), false, true, heard
+			c.paused, c.pausedAt, c.playing, c.cutThisTurn, c.heardSent = true, t, false, true, heard
+			c.lostAt = time.Time{} // if it was held, what you say now decides how it goes on
 			_ = c.agent.send(map[string]any{"type": "interrupted", "call_id": c.id, "reply": c.replyNo, "heard": heard, "paused": true})
 			c.say(fmt.Sprintf("paused reply %d; you'd heard %q", c.replyNo, lastRunes(heard, 60)))
 			return

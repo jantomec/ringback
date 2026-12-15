@@ -157,6 +157,14 @@ text, about 3× faster than it plays, and the voice has no joins to hear. Pieces
 separately, as before, joined audibly wherever they met, and a fresh start at each sentence
 changed how sentences began.
 
+A take comes in parts: 0.08 s at first, then twice as much each time, up to about a second.
+Played as it came, every reply had a hole after its first 0.08 s, as the second part took
+0.12 s to come (on a GPU with 6 GB), and the phone bent the sound to cover it: in a simulated
+call, by more than 10 ms in the first second of 16 of 30 replies (`tools/voice-check`). So the
+hub starts a reply once it has 0.2 s of it, 0.12 s later than before, and then the same was so
+of 1 of 30. It does that too if the voice ever runs dry partway, which its log then says. The joins between the parts
+aren't heard: each is a kink of one sample, gone once Opus has coded it.
+
 What it costs is the wait for the whole reply. On Opus the first sentence was complete 1.31 s
 after your words were sent and the whole reply 1.66 s (medians; the slowest, 138 words, 4.68 s;
 `tools/reply-speed`), so the voice starts about 0.35 s later than it would with the first
@@ -948,6 +956,14 @@ up to lose little and recover the rest (`hub/opus.go`, `hub/call.go`):
 - **Recovering your packets.** A jitter buffer passes each packet on as soon as those before
   it have come, and gives up on a missing one once 3 later ones have. libopus rebuilds a lost
   packet from the next one's FEC, or else conceals it; a gap over a second is left out.
+- **No words lost to a dropout** (`hub/dropout.go`). The voice plays in real time, so what's
+  sent while the network is gone is lost: it breaks up, goes silent, and comes back some words
+  later. The phone sends your side 50 times a second, also while you're silent or muted, so
+  when none of it has come for 0.25 s, the hub holds the voice. Once it has come again for
+  0.1 s, the voice goes on from a quiet moment just before what you can't have heard, so a few
+  words may be said twice. If your side stays away, the voice goes on after 8 s all the same.
+  You still hear the gap itself: hiding it would take a phone that has the voice some seconds
+  ahead (Next).
 - **Patient connection checks.** WebRTC checks during a call that the other side is still
   there; the hub ends the call only after 15 s without an answer. With tighter limits, a call
   on a network slower than about 0.5 s round trip ended half a minute in (`tools/ice-check`,
@@ -967,7 +983,12 @@ up to lose little and recover the rest (`hub/opus.go`, `hub/call.go`):
   about 88 of UDP, IP and the VPN per packet, counted, not measured), most of the traffic: a
   call is about 0.9 MB a minute. Each call's "ended" report from the phone carries its WebRTC
   stats (bytes, packets, loss, jitter, how much of the voice it made up, round trip), kept in
-  the hub's `events.jsonl`.
+  the hub's `events.jsonl`. Of the made-up sound, `made_up_ms` is what wasn't silent, about
+  0.1 s a reply on a clean network, as the voice fades at its end; `received_too_late` counts
+  packets that came after their moment, and `stretched_ms` is how much the phone stretched the
+  voice. The hub's log says each dropout it held the voice for, and how long it was. In 117
+  calls from 2026-11-22 to 2026-12-15, 7 lost half a second or more one way, up to 12.5 s, and
+  two of them 0.9 and 1.1 s of the voice, while the loss over all calls was 0.1%.
 
 These settings were chosen by measuring an earlier implementation of them in Python
 (`tools/opus-check` and `tools/ice-check`, in git history). Offline, with 5% and 15% of your
@@ -1533,6 +1554,14 @@ how things look):
   sentence, or dropped for a new one (the agent's tests, `tools/hub-check`, `check.sh` on the GPU,
   `tools/line-check` with the real model and node and a Kokoro voice for yours, and a replay of
   real turns); on no call with a person yet;
+- the voice held through a dropout and going on from before it, and a reply starting with enough
+  to play on (Weak signal, Speaking a reply; 2026-12-15): the hub's tests, and `tools/hub-check`,
+  where the stand-in phone's network goes for 1.5 s in the middle of a reply: none of it is
+  lost, where the hub before lost 1.4 to 1.6 s. Nobody has heard it on a call yet;
+- turns of 20 s to 2 minutes written down without the speech node dying (`speech/README.md`,
+  Audio longer than 20 s): on the GPU, 64 runs; not on a call yet;
+- the phone's report of how much of the voice it made up, stretched or got too late (Weak
+  signal): the app builds; not on the phone yet;
 - the model for conversation: the agent asking Claude Code, the hub keeping the lists and the
   choice, and the app's sheet (the agent's and hub's tests, `tools/app-screens`);
 - the voice as Qwen3-TTS in Hadley's voice, a whole reply in one take: its words, speed and
@@ -1732,6 +1761,11 @@ host unable to read their calls.
   and nothing says newer iPhones get better ones, so this waits rather than taking much work:
   a Premium voice is the one cheap thing to try (the app picks the best voice installed).
   Kokoro, or Parakeet if its hearing falls short, on the phone only if that stays poor.
+- [ ] **The voice some seconds ahead on the phone,** so a dropout isn't heard at all (Weak signal):
+  a reply is made 3× faster than it plays, so the phone could have the rest of it and play on
+  by itself. Only if the hub's log shows dropouts still spoiling calls: the app would have to
+  play it beside WebRTC's own sound, with the echo still taken out, and stop at once when you
+  speak.
 - [ ] **On-device voice on a weak signal** (later, with the item above), even with a speech
   node linked, since only text crosses the network.
 - [ ] **A phone-network fallback** for where data is too weak: SIP trunks from a local

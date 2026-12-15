@@ -34,6 +34,8 @@ SECS_PER_CHAR = 0.06  # the stand-in node's speech: this long per character of t
 REPLY = "Hello there. This is the hub check, speaking a reply that has two sentences in it."
 LONG = " ".join(["This is a long reply that goes on for a while, so you can cut it off."] * 4)
 GAP = 2  # seconds the line rests after a call you were on, rather than a minute
+STAIRS = "Staircase."  # the stand-in node speaks this as rising tones, so what's lost of it shows
+STEPS, STEP_SECS, STEP_HZ = 40, 0.2, 75  # each ends in 0.02 s of silence, as words do
 
 lines: list[str] = []
 fails = 0
@@ -43,6 +45,26 @@ def check(name: str, passed: bool) -> None:
     global fails
     lines.append(f"{'ok  ' if passed else 'FAIL'}  {name}")
     fails += not passed
+
+
+def stairs() -> np.ndarray:
+    t = np.arange(int(STEP_SECS * SPEAKING)) / SPEAKING
+    steps = [np.sin(2 * np.pi * (400 + STEP_HZ * k) * t) * (t < STEP_SECS - 0.02) * 8000 for k in range(STEPS)]
+    return np.concatenate(steps).astype("<i2")
+
+
+def steps_heard(sound: np.ndarray) -> list[int]:
+    """Which of the stairs' steps are in sound at RATE, one for each 0.02 s that isn't silent."""
+    n, found = stand_in_phone.RATE // 50, []
+    for i in range(0, len(sound) - 2 * n, n):
+        part = sound[i:i + 2 * n].astype(float)
+        if np.abs(part).mean() > 1500:
+            peak = np.argmax(np.abs(np.fft.rfft(part * np.hanning(2 * n), 8 * n))) * stand_in_phone.RATE / (8 * n)
+            step = round((peak - 400) / STEP_HZ)
+            if abs((peak - 400) / STEP_HZ - step) < 0.2:
+                found.append(step)
+    # A step is heard once it shows twice running: where the sound is cut, one reading can be off.
+    return [a for a, b in zip(found, found[1:]) if a == b and 0 <= a < STEPS]
 
 
 class Link:
@@ -240,6 +262,14 @@ async def main() -> int:
             if m["type"] == "speak":
                 stream, piece = m["stream"], m["piece"]
                 asked[stream] = piece
+                if m["text"] == STAIRS:
+                    # As Qwen3 streams on a slow GPU: 0.08 s at first, and the next 0.12 s later.
+                    tone = stairs()
+                    for first, last, wait in ((0, 1920, 0.12), (1920, 5760, 0.15), (5760, len(tone), 0)):
+                        await node.ws.send_bytes(struct.pack(">II", stream, piece) + tone[first:last].tobytes())
+                        await asyncio.sleep(wait)
+                    await node.ws.send_json({"type": "spoken", "stream": stream, "piece": piece, "secs": len(tone) / SPEAKING, "took": 0.3})
+                    return
                 samples = int(len(m["text"]) * SECS_PER_CHAR * SPEAKING)
                 t = np.arange(samples) / SPEAKING
                 tone = (np.sin(2 * np.pi * 440 * t) * 8000).astype("<i2")
@@ -465,6 +495,30 @@ async def main() -> int:
         await until(lambda: [m for m in agent.of("ended") if m["call_id"] == bye_id], 5)
         check(f"then the call ends: the agent hears so, and the node stops hearing: {len(node.of('hear_end'))} hear_end",
               len([m for m in agent.of("ended") if m["call_id"] == bye_id]) == 1 and len(node.of("hear_end")) == 2)  # fmt: skip
+
+        # The voice streams its first moments in small parts, and then the network drops out for
+        # 1.5 s in the middle of a reply: nothing of the reply is lost.
+        lost_id = "known-" + secrets.token_hex(12)
+        replies.append(STAIRS)
+        caller = stand_in_phone.Phone()
+        await caller.offer(lost_id, ringing=False)
+        await until(lambda: caller.first_audio, 10)
+        await asyncio.sleep(3)
+        times = caller.arrived[:25]
+        hole = max(b - a for a, b in zip(times, times[1:]))
+        check(f"the voice starts without a hole: at most {hole:.3f} s between its first packets", hole < 0.035)
+        await caller.dropout(1.5)
+        await until(lambda: [m for m in agent.of("idle") if m["call_id"] == lost_id], 12)
+        await asyncio.sleep(0.5)
+        steps = steps_heard(np.concatenate(caller.sound))
+        missing = sorted(set(range(STEPS)) - set(steps))
+        again = [(a, b) for a, b in zip(steps, steps[1:]) if b < a]
+        check(f"the network gone for 1.5 s, no part of the reply is lost: {len(missing)} of {STEPS} steps missing {missing}", not missing)
+        check(f"and the voice goes back once, less than 1.5 s: {again}", len(again) == 1 and (again[0][0] - again[0][1]) * STEP_SECS < 1.5)
+        line = re.findall(r"your phone's side was gone for ([\d.]+) s: the voice goes on, ([\d.]+) s back", log.read_text())
+        check(f"the log says so: {line}", len(line) == 1 and 1.3 < float(line[0][0]) < 1.8)
+        await caller.hang_up()
+        await until(lambda: [m for m in agent.of("ended") if m["call_id"] == lost_id], 40)
 
         # With no speech node, a phone that speaks itself: the call rings, and the phone hears and
         # speaks it over its own link, saying what it plays (docs/protocol.md).

@@ -1,0 +1,16 @@
+<!doctype html><audio id=a autoplay></audio><script>
+(async()=>{
+ const pc=new RTCPeerConnection(); pc.addTransceiver('audio',{direction:'recvonly'});
+ const ctx=new AudioContext({sampleRate:48000}); const bufs=[];
+ await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([`registerProcessor('r',class extends AudioWorkletProcessor{process(i){const c=i[0][0];this.port.postMessage(c?c.slice():new Float32Array(128));return true}})`],{type:'text/javascript'})));
+ pc.ontrack=e=>{const s=new MediaStream([e.track]); a.srcObject=s; a.volume=0; const n=new AudioWorkletNode(ctx,'r',{numberOfInputs:1}); n.port.onmessage=m=>bufs.push(m.data); ctx.createMediaStreamSource(s).connect(n); n.connect(ctx.destination)};
+ await pc.setLocalDescription(await pc.createOffer()); await new Promise(r=>{if(pc.iceGatheringState=='complete')r(); pc.onicegatheringstatechange=()=>pc.iceGatheringState=='complete'&&r()});
+ const ans=await (await fetch('/offer',{method:'POST',body:pc.localDescription.sdp})).json(); await pc.setRemoteDescription(ans);
+ const series=[]; const keys=['concealmentEvents','concealedSamples','silentConcealedSamples','insertedSamplesForDeceleration','removedSamplesForAcceleration','totalSamplesReceived','jitterBufferDelay','jitterBufferTargetDelay','jitterBufferEmittedCount','packetsLost','packetsReceived','packetsDiscarded','jitter'];
+ const snap=async()=>{for(const v of (await pc.getStats()).values()) if(v.type=='inbound-rtp'){const o={t:bufs.length*128/48000}; keys.forEach(k=>o[k]=v[k]); series.push(o)}};
+ while((await (await fetch('/finished')).text())!='true'){await snap(); await new Promise(r=>setTimeout(r,250))}
+ await snap(); const n=bufs.length*128,all=new Float32Array(n); bufs.forEach((b,i)=>all.set(b,i*128));
+ const st=JSON.stringify(series.filter((_,i)=>i%2==0||i==series.length-1)); 
+ await fetch('/result',{method:'POST',headers:{'X-Stats':JSON.stringify(series[series.length-1])},body:all.buffer}); document.title='done';
+})()
+</script>

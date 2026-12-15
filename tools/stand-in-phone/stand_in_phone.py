@@ -83,6 +83,8 @@ class Phone:
         self.last_audio: float | None = None
         self.frames = 0  # audio frames received, silent ones too
         self.heard: list[tuple[float, bool]] = []  # when each frame came, and whether the voice spoke in it
+        self.arrived: list[float] = []  # when each packet of the voice came, before the jitter buffer
+        self.sound: list[np.ndarray] = []  # what the voice sounded like, frame by frame: mono, at RATE
         self.on_answer = None  # called with the hub's answer before it's applied
         self._listener: asyncio.Task | None = None
         # The call's channel, as the app opens it: the hub says on it when the voice hangs up.
@@ -98,6 +100,14 @@ class Phone:
         @self.pc.on("track")
         def track(track):
             if track.kind == "audio":
+                dtls = self.pc.getReceivers()[0].transport
+                receive = dtls._handle_rtp_data
+
+                async def arrives(*args, **named):
+                    self.arrived.append(time.monotonic())
+                    await receive(*args, **named)
+
+                dtls._handle_rtp_data = arrives
                 self._listener = asyncio.ensure_future(self._listen(track))
 
     async def _listen(self, track):
@@ -107,7 +117,9 @@ class Phone:
             except MediaStreamError:
                 return
             self.frames += 1
-            loud = np.abs(frame.to_ndarray().astype(np.int32)).max(initial=0) > LOUD
+            samples = frame.to_ndarray().reshape(-1, len(frame.layout.channels))[:, 0]
+            self.sound.append(samples)
+            loud = np.abs(samples.astype(np.int32)).max(initial=0) > LOUD
             self.heard.append((time.monotonic(), loud))
             if loud:
                 self.last_audio = time.monotonic()
@@ -147,6 +159,19 @@ class Phone:
         while self.first_audio is None and time.monotonic() < end:
             await asyncio.sleep(0.01)
         return None if self.first_audio is None else self.first_audio - t
+
+    async def dropout(self, secs: float) -> None:
+        """The network between the phone and the hub is gone for secs: nothing of the call's
+        sound arrives, either way, and none of it comes later."""
+        dtls = self.pc.getSenders()[0].transport
+        send, receive = dtls._send_rtp, dtls._handle_rtp_data
+
+        async def nothing(*_, **__):
+            pass
+
+        dtls._send_rtp = dtls._handle_rtp_data = nothing
+        await asyncio.sleep(secs)
+        dtls._send_rtp, dtls._handle_rtp_data = send, receive
 
     async def quiet_for(self, secs: float, limit: float) -> None:
         """Waits until the voice has been quiet for secs, at most limit seconds."""
