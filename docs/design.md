@@ -1317,7 +1317,8 @@ with a certificate, or a private certificate authority installed on each device 
 - **The confirmation can't be skipped,** and the app doesn't relaunch by itself: iOS asks before
   installing what a link offers, and an app may not quit itself. A report from iOS 26 has the
   app staying open after Install until it's swiped away, so the card then says to swipe it
-  away, rather than promise it closes.
+  away, rather than promise it closes. On iOS 27, an install started during a ringback call
+  waited for the call to end, then went ahead.
 - Researched before building (Apple's guidelines on alerts, Google Play's flexible updates,
   Signal's update banner, App Center, Siren and Sparkle): a card in place, not an alert on
   opening; hidden for a day at most; a row in Settings that stays; nothing during a call.
@@ -1579,9 +1580,12 @@ how things look):
   agent's key or with a bad build, the build offered with the waiting calls, a link only for a
   paired phone and an HTTPS hub, its manifest and build fetched only with its token, for 30
   minutes, and the same link on Setup); `app/publish.sh`'s build and export, signed for
-  development as Xcode signs it, with the build number in the app and each extension. Not yet:
-  an install on the phone from such a link, which no source we found had tried with a
-  development build, nor what iOS 27 does with the open app after Install;
+  development as Xcode signs it, with the build number in the app and each extension. On the
+  phone (2026-12-15, iOS 27, over the hub's HTTPS address): build 216 installed from Setup's
+  Install Ringback in Safari, a development build, in place of one from Xcode. iOS asked to
+  confirm, and with a ringback call going on in the app it held the install until the call
+  ended, then installed it. Not yet: the build the app shows afterwards, which wasn't read
+  back, and the app's own Update card and Settings row, which need a later build on the hub;
 - a model's live view, through the real hub, agent and Apple's renderer on one Mac, with a
   stand-in phone decoding the video (`tools/view-check`): the first frame 0.15 s after the
   phone opens it, a turn of the camera changing the picture 0.05 s after it's sent, the

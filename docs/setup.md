@@ -455,6 +455,7 @@ app/publish.sh     # builds the app as committed and uploads it to the hub
 The app then shows **Update Available** at the top of Recents and Sessions, and its settings
 have it under **App**: tap **Update**, then **Install** when iOS asks. It installs in place,
 keeping its settings and pairing; if Ringback stays open afterwards, swipe it away to finish.
+During a call, iOS waits for the call to end before it installs.
 The portal's Setup page has the same, **Install Ringback** under Phone, to tap in Safari on the
 phone. These are development builds, as Xcode makes, signed for the phones on your developer
 account; the first install comes from Xcode, as above.
