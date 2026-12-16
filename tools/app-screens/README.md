@@ -94,6 +94,12 @@ outgoing call where it looked for an answered one (not fixed). The first run fou
 aborting when its settings asked iOS about Siri, as a build without the Siri entitlement does:
 the samples don't ask since.
 
+2026-12-16, Xcode 27.3, iPhone 18 Pro on iOS 27.2 (two runs of both appearances, 5 min 51 s with
+the build and 5 min 22 s): in the first, every screen was shown but the same two. The samples have
+had a third waiting call since declined calls wait, so the test now counts three before the calls,
+and in the second run every screen was shown, 70 of 70. `update` and `updating`, not seen before,
+look right in light and dark.
+
 ## The breathing light
 
 `breath_check.py` measures the hold's breathing light, after `run.sh` has installed the

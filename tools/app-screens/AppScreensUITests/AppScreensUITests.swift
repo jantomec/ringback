@@ -54,13 +54,13 @@ final class AppScreensUITests: XCTestCase {
         question.swipeRight()
         sleep(1)
 
-        // Details: the rows' ⓘ, in order: the two waiting calls, then the calls.
+        // Details: the rows' ⓘ, in order: the three waiting calls, then the calls.
         let details = app.buttons.matching(identifier: "Details")
-        details.element(boundBy: 3).tap()  // the second call: an answered one
+        details.element(boundBy: 4).tap()  // the second call: an answered one
         note("call details", app.staticTexts["Incoming Call"].waitForExistence(timeout: 5))
         shot("call-details")
         back(in: app)
-        details.element(boundBy: 2).tap()  // the first call: one made from Sessions
+        details.element(boundBy: 3).tap()  // the first call: one made from Sessions
         note("outgoing call details", app.staticTexts["Called from Sessions"].waitForExistence(timeout: 5))
         shot("call-details-outgoing")
         back(in: app)
