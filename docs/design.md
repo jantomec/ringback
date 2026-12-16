@@ -1638,8 +1638,12 @@ how things look):
   a Mac that runs sessions, paired with a code from the hub and started as a launchd service,
   which linked at once, then updated to v0.1.1 by running its line again (restarted with the
   mod's new version, the old binary kept, linked again within a second). A new Mac's agent had failed to keep its projects at its first save,
-  before its state folder was made (it does now). Not yet: a call through them; an Intel Mac
-  (each binary's Intel half hasn't run); and the portal's Status and Setup with a release's
+  before its state folder was made (it does now). Calls have gone through a released hub and
+  speech node since (19 from 2026-12-12 to 14, 37 minutes in all). v0.5.0 went the same way on
+  2026-12-16 onto the hub's machine, with the speech node, and a Mac and a Linux computer that
+  run sessions: each part said its version and linked again within two seconds, and the node's
+  binary passed `speech/check.sh` on the GPU (53 ok). Not yet: a call through v0.5.0; an Intel
+  Mac (each binary's Intel half hasn't run); and the portal's Status and Setup with a release's
   hub, which the hub's tests check;
 - the agent on Linux (2026-12-14): its tests pass there (a PDF's picture with the machine's
   `pdftoppm`), and on the Linux machine that runs the hub, its archive, packed there, installed
@@ -1657,10 +1661,9 @@ how things look):
   confirm, and with a ringback call going on in the app it held the install until the call
   ended, then installed it. The app's own Update card, from build 216 to 221 the same day: it
   worked, but iOS waited until the app was closed by hand, and the card offered Update Again
-  meanwhile. Not yet: the app closing itself to be updated and the notification to open it
-  again, built after that, which need a hub that follows installs and a later build (the hub's
-  tests check what it says at each step; the app's part only builds, as there was no working
-  simulator), and the Settings row;
+  meanwhile. From build 222 to 226, later that day, the app closed itself once the phone had
+  the build, and 226 was running 15 s after, 3 s after the notification to open it again (by
+  the hub's log). Not yet: the Settings row;
 - Setup's updates and its tab's dot (2026-12-15): the hub's tests (a build said at each
   check-in, an older one marked until the phone says the hub's, the dot on every page, older
   releases told from commits), and the pages in WebKit at a phone's and a desktop's width, light
@@ -1772,13 +1775,13 @@ host unable to read their calls.
   agent, and the hub's log would lose the words it keeps now. The model still runs through
   Anthropic, as it does now. With a speech node it can't be end to end: the node has to hear
   you.
-- [ ] **Releases: the parts ready-built** (Installing, `release/README.md`). A tag builds the
+- [x] **Releases: the parts ready-built** (Installing, `release/README.md`). A tag builds the
   hub (macOS, Linux x86-64), the agent with the mod (macOS, with Apple's renderer, and Linux
   x86-64) and the speech node (Linux x86-64) on GitHub's machines and publishes them with `install.sh`: on each machine
   one line installs or updates its parts by name, with no copy of the repository, Go or a
   compiler, and starts each as a service once it's set up. Not signed: they're for your own
-  machines. v0.1.0 is out (2026-12-12), and the hub, the speech node and a Mac's agent run from
-  it (Status); left: a call through them.
+  machines. Out since v0.1.0 (2026-12-12); the hub, the speech node and the agents run from
+  v0.5.0 (Status).
 - [x] **Several sessions in turn, with retries** (checked offline, not tried on the phone).
   One queue for every Mac's calls: a second call waits for the first to end. A call you
   decline or miss tries again 5 min, 20 min, 1 h, 2½ h and 6 h after its first ring, with the

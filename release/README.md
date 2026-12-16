@@ -46,6 +46,16 @@ Status shows what each part runs. The hub also knows its repository, so the port
 shows the line that installs a new agent or speech node from the same release. A binary built
 from a copy of the repository says the commit it was built from instead.
 
+GitHub is at times short of Apple silicon Macs: the `macos` job then waits, is cancelled after
+15 minutes ("not acquired by Runner"), and nothing is published. Of the first eleven runs
+(December 2026), that ended four of the five started after 13:00 UTC, and none of the six
+started before 11:00 UTC, which took 2 to 4 minutes. Run it again later, with Re-run failed jobs
+on the run's page or by pushing the same tag on the same commit again:
+
+```sh
+git push origin :refs/tags/v0.2.0 && git push origin v0.2.0
+```
+
 A tag with a hyphen, such as `v0.2.0-rc.1`, is published as a pre-release, which
 `install.sh` skips unless asked for it by name (`RINGBACK_VERSION`).
 
